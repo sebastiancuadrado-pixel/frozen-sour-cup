@@ -567,6 +567,18 @@ nav.tabs{overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 88%,trans
 .bc-gold .bc-bar{background:#e2b53e}.bc-pink .bc-bar{background:#e2589e}
 .bc-n{font:700 16px var(--display);text-align:right;font-variant-numeric:tabular-nums}
 /* Salida simultánea */
+.cdbox{position:relative;overflow:hidden;margin:0 0 14px;padding:16px 18px 18px;border-radius:18px;background:linear-gradient(135deg,#1b2a6b,#3d5bc4);color:#fff;box-shadow:0 8px 24px rgba(20,30,80,.25)}
+.cdbox .cdk{font:700 12px var(--display);letter-spacing:.18em;color:#f3cf6e}
+.cdbox h3{margin:2px 0 0;font:700 28px/1.05 var(--display);letter-spacing:.01em}
+.cdbox .cdw{font-size:14px;opacity:.9;margin-top:3px}
+.cdgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.cdgrid div{background:rgba(255,255,255,.12);border-radius:12px;padding:8px 4px 6px;text-align:center}
+.cdgrid b{display:block;font:700 34px/1 var(--display);font-variant-numeric:tabular-nums}
+.cdgrid span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.cdbox.today .cdgrid{display:none}
+.cdbox .cdtoday{margin-top:10px;font:700 22px var(--display);color:#f3cf6e}
+.cdadm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+@media(max-width:420px){.cdadm{grid-template-columns:1fr}}
 .salbanner{display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:14px;background:#f3cf6e;color:#2e2200}
 .salbanner .salflag{font-size:30px;line-height:1}
 .salbanner b{display:block;font:700 20px var(--display);letter-spacing:.02em}
@@ -623,6 +635,7 @@ nav.tabs{overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 88%,trans
   <div id="banner" class="note" hidden></div>
 
   <section id="v-tabla">
+    <div id="cdBox"></div>
     <div id="podium"></div>
     <div id="contestBox"></div>
     <div class="board">
@@ -710,6 +723,11 @@ nav.tabs{overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 88%,trans
       <div class="field">
         <div class="lbl">Nombre del campeonato</div>
         <input type="text" id="cfgName" maxlength="60" placeholder="Frozen Sour Cup">
+      </div>
+      <div class="field">
+        <div class="lbl">Próxima fecha (cuenta regresiva en la Tabla)</div>
+        <div class="cdadm"><input type="text" id="cdName" maxlength="40" placeholder="Apertura 2027" aria-label="Nombre de la próxima fecha"><input type="datetime-local" id="cdWhen" aria-label="Fecha y hora de la próxima fecha"></div>
+        <div class="row2" style="margin-top:8px"><button class="btn" id="cdSave" type="button">Guardar próxima fecha</button><button class="btn" id="cdOff" type="button">Quitar cuenta regresiva</button></div>
       </div>
       <div>
         <div class="lbl">Vueltas a jugar (en orden)</div>
@@ -1691,7 +1709,30 @@ function renderInsc(){const box=$("inscList");if(!box)return;
   if(no.length)html+=`<details class="insc-pend"><summary>No juegan esta fecha (${no.length})</summary><p class="sub">${lst(no)}</p></details>`;
   box.innerHTML=html;
 }
-function renderAll(){renderInsc();renderBets();showGate();renderMe();renderHeader();renderBoard();renderEntry();renderConfig();renderHof();renderUc()}
+// ---------- cuenta regresiva próxima fecha ----------
+const DEFAULT_PROX={nombre:"Apertura 2027",ts:Date.parse("2027-04-03T11:00:00-03:00")};
+function proxima(){const p=S.cfg&&S.cfg.proxima;return p?p:DEFAULT_PROX}
+function cdLabel(ts){const d=new Date(ts);const f=d.toLocaleDateString("es-CL",{weekday:"long",day:"numeric",month:"long",timeZone:"America/Santiago"});const h=d.toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"America/Santiago"});return f.charAt(0).toUpperCase()+f.slice(1)+" · "+h+" hrs"}
+function renderCountdown(){const box=$("cdBox");if(!box||!S.cfg)return;const p=proxima(),now=Date.now();
+  const show=p&&p.ts&&p.nombre&&S.cfg.estado!=="en_juego"&&now<p.ts+12*3600e3;
+  if(!show){box.innerHTML="";box.dataset.sig="";return}
+  const left=Math.max(0,p.ts-now),today=left===0;
+  const d=Math.floor(left/864e5),h=Math.floor(left%864e5/36e5),m=Math.floor(left%36e5/6e4),sec=Math.floor(left%6e4/1e3);
+  const pad=n=>String(n).padStart(2,"0");
+  const sig=`${p.nombre}|${p.ts}|${today}`;
+  if(box.dataset.sig!==sig){box.dataset.sig=sig;
+    box.innerHTML=`<div class="cdbox${today?" today":""}" role="timer" aria-live="off"><div class="cdk">PRÓXIMA FECHA</div><h3>${esc(p.nombre)}</h3><div class="cdw">${esc(cdLabel(p.ts))} · Las Rocas de Santo Domingo</div>
+      <div class="cdgrid"><div><b id="cdD"></b><span>días</span></div><div><b id="cdH"></b><span>horas</span></div><div><b id="cdM"></b><span>min</span></div><div><b id="cdS"></b><span>seg</span></div></div>
+      ${today?`<div class="cdtoday">¡Hoy se juega! Nos vemos en la cancha ⛳</div>`:""}</div>`}
+  if(!today){$("cdD").textContent=d;$("cdH").textContent=pad(h);$("cdM").textContent=pad(m);$("cdS").textContent=pad(sec)}}
+setInterval(()=>{if(!document.hidden)renderCountdown()},1000);
+function toLocalInput(ts){if(!ts)return"";const d=new Date(ts);const z=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`}
+function fillCdAdmin(){const p=proxima();if(document.activeElement!==$("cdName"))$("cdName").value=p?p.nombre:"";if(document.activeElement!==$("cdWhen"))$("cdWhen").value=p?toLocalInput(p.ts):""}
+$("cdSave").onclick=async()=>{if(!S.db)return;const nombre=$("cdName").value.trim(),ts=$("cdWhen").value?new Date($("cdWhen").value).getTime():0;
+  if(!nombre||!ts){toast("Escribe el nombre y la fecha y hora");return}
+  try{await S.db.ref("config/proxima").set({nombre,ts});toast("Próxima fecha guardada")}catch(e){writeErr(e)}};
+$("cdOff").onclick=async()=>{if(!S.db)return;try{await S.db.ref("config/proxima").set({nombre:"",ts:0});toast("Cuenta regresiva quitada")}catch(e){writeErr(e)}};
+function renderAll(){renderCountdown();fillCdAdmin();renderInsc();renderBets();showGate();renderMe();renderHeader();renderBoard();renderEntry();renderConfig();renderHof();renderUc()}
 
 // ---------- tabs ----------
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>{
@@ -1908,7 +1949,8 @@ function applyConfig(d){
   const order=Array.isArray(d.order)?d.order.filter(id=>NINE_IDS.includes(id)):["roja","azul"];
   const c=d.contests||{};
   S.cfg={name:d.name||DEFAULT_NAME,order:order.length?order:["roja","azul"],nines,contests:{longdrive:c.longdrive||"",approach:c.approach||""},podio:!!d.podio,pctSum:typeof d.pctSum==="number"?d.pctSum:10,pctCD:typeof d.pctCD==="number"?d.pctCD:5,
-    estado:["previo","en_juego","finalizado"].includes(d.estado)?d.estado:"previo",inicio:d.inicio||0,fin:d.fin||0,publicado:d.publicado||null,ventajas:d.ventajas&&typeof d.ventajas==="object"?d.ventajas:null};
+    estado:["previo","en_juego","finalizado"].includes(d.estado)?d.estado:"previo",inicio:d.inicio||0,fin:d.fin||0,publicado:d.publicado||null,ventajas:d.ventajas&&typeof d.ventajas==="object"?d.ventajas:null,
+    proxima:d.proxima&&typeof d.proxima==="object"?{nombre:String(d.proxima.nombre||""),ts:Number(d.proxima.ts)||0}:null};
 }
 // ---------- live data ----------
 function setLive(on,txt){$("live").classList.toggle("off",!on);$("liveTxt").textContent=txt}
