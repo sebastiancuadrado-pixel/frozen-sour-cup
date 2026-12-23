@@ -753,7 +753,8 @@ nav.tabs{overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 88%,trans
           <div class="gkmeta" id="gkKeyInfo"></div>
           <div class="gkrow"><input type="password" id="gkKey" autocomplete="off" spellcheck="false" placeholder="Pega aquí tu clave gk_live_…" aria-label="Clave de la API de GolfKit"><button class="btn" id="gkKeySave" type="button">Guardar en este dispositivo</button><button class="btn" id="gkKeyDel" type="button">Olvidar clave</button></div>
           <div class="gkrow"><button class="btn" id="gkBal" type="button">Ver saldo</button><span class="gkmeta" id="gkSpent"></span></div>
-          <div class="gkrow"><input type="text" id="gkQ" placeholder="Rocas de Santo Domingo" aria-label="Buscar cancha"><button class="btn primary" id="gkSearch" type="button">Buscar cancha ($0,001)</button></div>
+          <div class="gkrow"><input type="text" id="gkQ" placeholder="Rocas de Santo Domingo" aria-label="Buscar cancha"><button class="btn primary" id="gkSearch" type="button">Buscar por nombre ($0,001)</button></div>
+          <div class="gkrow"><button class="btn primary" id="gkNear" type="button">Buscar canchas cerca de Las Rocas ($0,001)</button></div>
           <div class="gkout" id="gkOut"></div>
           <details><summary class="gkmeta" style="cursor:pointer">Respuesta técnica de la última consulta</summary><div class="gkraw" id="gkRaw"></div></details>
         </div>
@@ -1846,7 +1847,10 @@ async function gkApply(){const c=S.gk.card;if(!c)return;const H=holes();const v=
 $("gkKeySave").onclick=()=>{const k=$("gkKey").value.trim();if(!/^gk_/.test(k)){toast("Esa no parece una clave de GolfKit (empieza con gk_)");return}try{localStorage.setItem("fsc-gk",k)}catch(e){}$("gkKey").value="";toast("Clave guardada en este dispositivo");gkInfo()};
 $("gkKeyDel").onclick=()=>{try{localStorage.removeItem("fsc-gk")}catch(e){}toast("Clave borrada de este dispositivo");gkInfo()};
 $("gkBal").onclick=async()=>{try{const d=await gkCall("get_balance",{});const b=d&&(d.balance??d.balanceUsd??d.available);toast(b!==undefined?`Saldo GolfKit: US$${Number(b).toFixed(3)}`:"Saldo consultado (ver respuesta técnica)")}catch(e){}};
+function gkList(d,title){const L=gkArr(d);$("gkOut").innerHTML=L.length?`<div>${esc(title)}</div>`+L.map(x=>{const id=x.courseId??x.id;const km=x.distanceKm??x.distance;return `<div class="gkres"><span><b>${esc(gkName(x))}</b> <span class="gkmeta">${esc(gkLoc(x))} · id ${esc(id)}${x.holes?` · ${x.holes} hoyos`:""}${typeof km==="number"?` · a ${km.toFixed(1)} km`:""}</span></span><button class="btn" type="button" data-gkc="${esc(id)}" data-gkn="${esc(gkName(x))}">Usar esta</button></div>`}).join(""):`<div class="gkmeta">No encontró canchas.</div>`;bindGk()}
+$("gkNear").onclick=async()=>{let d;try{d=await gkCall("search_courses",{latitude:-33.639,longitude:-71.618,radiusKm:8,limit:10})}catch(e){return}gkList(d,"Canchas a menos de 8 km de Las Rocas de Santo Domingo:")};
 $("gkSearch").onclick=async()=>{const q=$("gkQ").value.trim()||"Rocas de Santo Domingo";let d;try{d=await gkCall("search_courses",{query:q,limit:10})}catch(e){return}
+  if(1){gkList(d,`Resultados para “${q}”:`);return}
   const L=gkArr(d);$("gkOut").innerHTML=L.length?`<div>Resultados para “${esc(q)}”:</div>`+L.map(x=>{const id=x.courseId??x.id;return `<div class="gkres"><span><b>${esc(gkName(x))}</b> <span class="gkmeta">${esc(gkLoc(x))} · id ${esc(id)}${x.holes?` · ${x.holes} hoyos`:""}</span></span><button class="btn" type="button" data-gkc="${esc(id)}" data-gkn="${esc(gkName(x))}">Usar esta</button></div>`}).join(""):`<div class="gkmeta">No encontró canchas con ese nombre. Prueba con otro texto, por ejemplo “Santo Domingo Chile”.</div>`;bindGk()};
 function renderAll(){renderCountdown();renderJuegaAsk();fillCdAdmin();if(S.isAdmin)gkInfo();renderInsc();renderBets();showGate();renderMe();renderHeader();renderBoard();renderEntry();renderConfig();renderHof();renderUc()}
 
