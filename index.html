@@ -584,6 +584,16 @@ nav.tabs{overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 88%,trans
 .jgask.done{border-width:1px;background:var(--surface)}
 .nfbox{display:grid;gap:10px;padding:14px;border-radius:14px;border:2px solid var(--green);background:color-mix(in srgb,var(--green) 8%,transparent)}
 .nfbox ul{margin:0;padding-left:18px;font-size:14px;line-height:1.45}
+.gkbox{display:grid;gap:10px;padding:14px;border-radius:14px;border:1px dashed var(--line);background:var(--surface)}
+.gkbox .gkrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gkbox input{flex:1;min-width:160px}
+.gkout{font-size:13px;display:grid;gap:6px}
+.gkout table{border-collapse:collapse;width:100%;font-size:12px}
+.gkout th,.gkout td{border:1px solid var(--line);padding:3px 4px;text-align:center}
+.gkout .gkbad{background:color-mix(in srgb,var(--under) 25%,transparent)}
+.gkres{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.gkmeta{font-size:12px;color:var(--muted)}
+.gkraw{max-height:220px;overflow:auto;font:11px ui-monospace,monospace;white-space:pre-wrap;background:var(--soft);padding:8px;border-radius:8px}
 .cdadm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 @media(max-width:420px){.cdadm{grid-template-columns:1fr}}
 .salbanner{display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:14px;background:#f3cf6e;color:#2e2200}
@@ -737,6 +747,17 @@ nav.tabs{overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 88%,trans
         <div class="cdadm"><input type="text" id="cdName" maxlength="40" placeholder="Apertura 2027" aria-label="Nombre de la próxima fecha"><input type="datetime-local" id="cdWhen" aria-label="Fecha y hora de la próxima fecha"></div>
         <div class="row2" style="margin-top:8px"><button class="btn" id="cdSave" type="button">Guardar próxima fecha</button><button class="btn" id="cdOff" type="button">Quitar cuenta regresiva</button></div>
       </div>
+      <details class="field" id="gkSec">
+        <summary class="lbl" style="cursor:pointer">GolfKit · datos oficiales de la cancha (solo admin, gasta créditos)</summary>
+        <div class="gkbox">
+          <div class="gkmeta" id="gkKeyInfo"></div>
+          <div class="gkrow"><input type="password" id="gkKey" autocomplete="off" spellcheck="false" placeholder="Pega aquí tu clave gk_live_…" aria-label="Clave de la API de GolfKit"><button class="btn" id="gkKeySave" type="button">Guardar en este dispositivo</button><button class="btn" id="gkKeyDel" type="button">Olvidar clave</button></div>
+          <div class="gkrow"><button class="btn" id="gkBal" type="button">Ver saldo</button><span class="gkmeta" id="gkSpent"></span></div>
+          <div class="gkrow"><input type="text" id="gkQ" placeholder="Rocas de Santo Domingo" aria-label="Buscar cancha"><button class="btn primary" id="gkSearch" type="button">Buscar cancha ($0,001)</button></div>
+          <div class="gkout" id="gkOut"></div>
+          <details><summary class="gkmeta" style="cursor:pointer">Respuesta técnica de la última consulta</summary><div class="gkraw" id="gkRaw"></div></details>
+        </div>
+      </details>
       <div>
         <div class="lbl">Vueltas a jugar (en orden)</div>
         <div class="ninepick" id="ninePick"></div>
@@ -1775,7 +1796,59 @@ function nfHtml(){const pub=!!S.cfg.publicado,p=proxima();
     <li>Todos los jugadores quedan sin confirmar y la app les pedirá decir si juegan.</li>
     <li>Se mantienen los jugadores, sus índices, tallas y fotos, y las pestañas Campeones y Ucornianos.</li></ul>
     <div class="row2"><button class="btn primary" id="nfYes" type="button"${pub?"":" disabled"}>Sí, abrir la próxima fecha</button><button class="btn" id="nfNo" type="button">Cancelar</button></div></div>`}
-function renderAll(){renderCountdown();renderJuegaAsk();fillCdAdmin();renderInsc();renderBets();showGate();renderMe();renderHeader();renderBoard();renderEntry();renderConfig();renderHof();renderUc()}
+// ---------- GolfKit (solo admin) ----------
+const GK_API="https://api.golfkit.dev/v1/tools/";
+function gkKey(){try{return localStorage.getItem("fsc-gk")||""}catch(e){return ""}}
+S.gkSpent=0;S.gk={};
+function gkInfo(){const k=gkKey();$("gkKeyInfo").textContent=k?`Clave guardada solo en este dispositivo (${k.slice(0,10)}…). Nunca se sube a la base de datos ni la ven los jugadores.`:"Sin clave. Pégala abajo: queda guardada solo en este dispositivo y nunca se sube a la base de datos.";
+  $("gkSpent").textContent=S.gkSpent?`Gastado en esta sesión: US$${S.gkSpent.toFixed(3)}`:"";
+  const c=S.cfg.golfkit;if(c&&c.courseId&&!S.gk.shown){S.gk.shown=1;$("gkOut").innerHTML=`<div>Cancha elegida: <b>${esc(c.name||c.courseId)}</b>${c.tee?` · salida <b>${esc(c.tee)}</b>${c.rating?` · rating ${c.rating} / slope ${c.slope}`:""}`:""}</div><div class="gkrow"><button class="btn" type="button" id="gkTees">Ver salidas de esta cancha ($0,001)</button></div>`;bindGk()}}
+async function gkCall(tool,args){if(!S.isAdmin){toast("Solo el administrador puede usar GolfKit");throw new Error("no admin")}
+  const k=gkKey();if(!k){toast("Primero guarda tu clave de GolfKit");throw new Error("no key")}
+  const r=await fetch(GK_API+tool,{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+k},body:JSON.stringify(args||{})});
+  const j=await r.json().catch(()=>({}));$("gkRaw").textContent=tool+" → HTTP "+r.status+"\n"+JSON.stringify(j,null,1).slice(0,8000);
+  const u=j.usage||{};const c=Number(u.cost??u.costUsd??u.charged??u.price)||0;if(c>0)S.gkSpent+=c;gkInfo();
+  if(!r.ok){const m=j.error&&j.error.message||("Error "+r.status);toast("GolfKit: "+m);throw new Error(m)}
+  return j.data}
+function gkArr(d){if(Array.isArray(d))return d;if(d&&typeof d==="object"){for(const v of Object.values(d))if(Array.isArray(v))return v}return []}
+function gkName(x){return x.name||x.courseName||x.title||x.clubName||String(x.courseId||x.id||"")}
+function gkLoc(x){return [x.city,x.region||x.state,x.country].filter(Boolean).join(", ")||(x.location&&typeof x.location==="string"?x.location:"")}
+function bindGk(){
+  document.querySelectorAll("[data-gkc]").forEach(b=>b.onclick=async()=>{const id=b.dataset.gkc,nm=b.dataset.gkn;
+    try{await S.db.ref("config/golfkit").set({courseId:id,name:nm});S.gk.course={id,name:nm};toast("Cancha elegida: "+nm);gkTees()}catch(e){writeErr(e)}});
+  if($("gkTees"))$("gkTees").onclick=gkTees;
+  document.querySelectorAll("[data-gkt]").forEach(b=>b.onclick=()=>gkCard(b.dataset.gkt,b.dataset.gkg||""));
+  if($("gkApply"))$("gkApply").onclick=gkApply}
+async function gkTees(){const c=S.cfg.golfkit||{};const id=(S.gk.course&&S.gk.course.id)||c.courseId;if(!id)return;
+  let d;try{d=await gkCall("list_tees",{courseId:id})}catch(e){return}
+  const tees=gkArr(d);
+  $("gkOut").innerHTML=`<div>Salidas de <b>${esc((S.gk.course&&S.gk.course.name)||c.name||id)}</b>. Elige una para ver su tarjeta oficial ($0,001 cada una):</div>`+(tees.length?tees.map(t=>{const nm=t.name||t.tee||t.teeName||"";const g=t.gender||"";return `<div class="gkres"><span>${esc(nm)}${g?` <span class="gkmeta">${g==="F"?"damas":"varones"}</span>`:""}${t.yards||t.yardage?` <span class="gkmeta">${t.yards||t.yardage} yd</span>`:""}</span><button class="btn" type="button" data-gkt="${esc(nm)}" data-gkg="${esc(g)}">Ver tarjeta</button></div>`}).join(""):`<div class="gkmeta">No vinieron salidas. Revisa la respuesta técnica abajo.</div>`);bindGk()}
+async function gkCard(tee,gender){const c=S.cfg.golfkit||{};const id=(S.gk.course&&S.gk.course.id)||c.courseId;const a={courseId:id,tee};if(gender)a.gender=gender;
+  let sc,rt;try{sc=await gkCall("get_tee_scorecard",a)}catch(e){return}
+  try{rt=await gkCall("get_tee_rating",a)}catch(e){rt=null}
+  const holesArr=gkArr(sc).filter(h=>h&&(h.par||h.hole||h.number));
+  const rows=holesArr.map((h,i)=>({n:h.hole??h.number??i+1,par:h.par,yd:h.yards??h.yardage??h.length,si:h.strokeIndex??h.handicap??h.si??h.hcp}));
+  S.gk.card={tee,gender,rows,rating:rt&&(rt.rating??rt.courseRating),slope:rt&&(rt.slope??rt.slopeRating),par:rt&&rt.par};
+  const H=holes();const cmp=rows.map((r,i)=>{const h=H[i];return {r,h,bad:h&&r.par&&r.par!==h.par}});
+  const nb=cmp.filter(x=>x.bad).length;
+  $("gkOut").innerHTML=`<div>Tarjeta oficial · salida <b>${esc(tee)}</b>${S.gk.card.rating?` · rating <b>${S.gk.card.rating}</b> · slope <b>${S.gk.card.slope}</b>`:""}</div>
+   <div style="overflow-x:auto"><table><tr><th>Hoyo GolfKit</th>${cmp.map(x=>`<th>${x.r.n}</th>`).join("")}</tr>
+   <tr><th>Hoyo app</th>${cmp.map(x=>`<td>${x.h?esc(holeLabel(x.h)):"—"}</td>`).join("")}</tr>
+   <tr><th>Par oficial</th>${cmp.map(x=>`<td class="${x.bad?"gkbad":""}">${x.r.par??""}</td>`).join("")}</tr>
+   <tr><th>Par app</th>${cmp.map(x=>`<td class="${x.bad?"gkbad":""}">${x.h?x.h.par:""}</td>`).join("")}</tr>
+   <tr><th>Yardas</th>${cmp.map(x=>`<td>${x.r.yd??""}</td>`).join("")}</tr>
+   <tr><th>Ventaja oficial</th>${cmp.map(x=>`<td>${x.r.si??""}</td>`).join("")}</tr>
+   <tr><th>Ventaja app</th>${cmp.map(x=>`<td>${x.h?(ventajas().map[x.h.key]||""):""}</td>`).join("")}</tr></table></div>
+   ${rows.length===H.length&&rows.every(r=>r.si)?(nb?`<div class="gkmeta">⚠️ ${nb} hoyos con par distinto: puede que esta tarjeta sea de otra combinación de vueltas. No apliques las ventajas hasta revisarlo.</div>`:`<div class="gkrow"><button class="btn primary" type="button" id="gkApply">Usar estas ventajas${S.gk.card.slope?", rating y slope":""} en el torneo</button></div>`):`<div class="gkmeta">La tarjeta trae ${rows.length} hoyos y la app juega ${H.length}; revísala antes de aplicar.</div>`}`;bindGk()}
+async function gkApply(){const c=S.gk.card;if(!c)return;const H=holes();const v={};c.rows.forEach((r,i)=>{if(H[i])v[H[i].key]=Number(r.si)});
+  if(new Set(Object.values(v)).size!==H.length){toast("Las ventajas de esa tarjeta se repiten; no las apliqué");return}
+  try{await S.db.ref("config").update({ventajas:v,"golfkit/tee":c.tee,"golfkit/gender":c.gender||null,"golfkit/rating":c.rating??null,"golfkit/slope":c.slope??null,"golfkit/par":c.par??null});toast("Ventajas oficiales aplicadas")}catch(e){writeErr(e)}}
+$("gkKeySave").onclick=()=>{const k=$("gkKey").value.trim();if(!/^gk_/.test(k)){toast("Esa no parece una clave de GolfKit (empieza con gk_)");return}try{localStorage.setItem("fsc-gk",k)}catch(e){}$("gkKey").value="";toast("Clave guardada en este dispositivo");gkInfo()};
+$("gkKeyDel").onclick=()=>{try{localStorage.removeItem("fsc-gk")}catch(e){}toast("Clave borrada de este dispositivo");gkInfo()};
+$("gkBal").onclick=async()=>{try{const d=await gkCall("get_balance",{});const b=d&&(d.balance??d.balanceUsd??d.available);toast(b!==undefined?`Saldo GolfKit: US$${Number(b).toFixed(3)}`:"Saldo consultado (ver respuesta técnica)")}catch(e){}};
+$("gkSearch").onclick=async()=>{const q=$("gkQ").value.trim()||"Rocas de Santo Domingo";let d;try{d=await gkCall("search_courses",{query:q,limit:10})}catch(e){return}
+  const L=gkArr(d);$("gkOut").innerHTML=L.length?`<div>Resultados para “${esc(q)}”:</div>`+L.map(x=>{const id=x.courseId??x.id;return `<div class="gkres"><span><b>${esc(gkName(x))}</b> <span class="gkmeta">${esc(gkLoc(x))} · id ${esc(id)}${x.holes?` · ${x.holes} hoyos`:""}</span></span><button class="btn" type="button" data-gkc="${esc(id)}" data-gkn="${esc(gkName(x))}">Usar esta</button></div>`}).join(""):`<div class="gkmeta">No encontró canchas con ese nombre. Prueba con otro texto, por ejemplo “Santo Domingo Chile”.</div>`;bindGk()};
+function renderAll(){renderCountdown();renderJuegaAsk();fillCdAdmin();if(S.isAdmin)gkInfo();renderInsc();renderBets();showGate();renderMe();renderHeader();renderBoard();renderEntry();renderConfig();renderHof();renderUc()}
 
 // ---------- tabs ----------
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>{
@@ -1993,6 +2066,7 @@ function applyConfig(d){
   const c=d.contests||{};
   S.cfg={name:d.name||DEFAULT_NAME,order:order.length?order:["roja","azul"],nines,contests:{longdrive:c.longdrive||"",approach:c.approach||""},podio:!!d.podio,pctSum:typeof d.pctSum==="number"?d.pctSum:10,pctCD:typeof d.pctCD==="number"?d.pctCD:5,
     estado:["previo","en_juego","finalizado"].includes(d.estado)?d.estado:"previo",inicio:d.inicio||0,fin:d.fin||0,publicado:d.publicado||null,ventajas:d.ventajas&&typeof d.ventajas==="object"?d.ventajas:null,
+    golfkit:d.golfkit&&typeof d.golfkit==="object"?d.golfkit:null,
     proxima:d.proxima&&typeof d.proxima==="object"?{nombre:String(d.proxima.nombre||""),ts:Number(d.proxima.ts)||0}:null};
 }
 // ---------- live data ----------
