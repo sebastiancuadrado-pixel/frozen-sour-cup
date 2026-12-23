@@ -584,6 +584,14 @@ nav.tabs{overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 88%,trans
 .jgask.done{border-width:1px;background:var(--surface)}
 .nfbox{display:grid;gap:10px;padding:14px;border-radius:14px;border:2px solid var(--green);background:color-mix(in srgb,var(--green) 8%,transparent)}
 .nfbox ul{margin:0;padding-left:18px;font-size:14px;line-height:1.45}
+.gpsbox{display:grid;gap:6px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,#2e9e5b 14%,var(--surface));border:1px solid color-mix(in srgb,#2e9e5b 45%,var(--line))}
+.gpsbox .gpsr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}
+.gpsbox .gpsr b{display:block;font:700 30px/1 var(--display);font-variant-numeric:tabular-nums}
+.gpsbox .gpsr span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.gpsbox .gpsm{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.osmgrp{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:12px}
+.osmgrp svg{width:100%;height:auto;max-height:260px;background:#0f2a1b;border-radius:10px}
+.osmgrp .gkrow select{min-width:140px}
 .gkbox{display:grid;gap:10px;padding:14px;border-radius:14px;border:1px dashed var(--line);background:var(--surface)}
 .gkbox .gkrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .gkbox input{flex:1;min-width:160px}
@@ -747,6 +755,14 @@ nav.tabs{overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 88%,trans
         <div class="cdadm"><input type="text" id="cdName" maxlength="40" placeholder="Apertura 2027" aria-label="Nombre de la próxima fecha"><input type="datetime-local" id="cdWhen" aria-label="Fecha y hora de la próxima fecha"></div>
         <div class="row2" style="margin-top:8px"><button class="btn" id="cdSave" type="button">Guardar próxima fecha</button><button class="btn" id="cdOff" type="button">Quitar cuenta regresiva</button></div>
       </div>
+      <details class="field" id="gpsSec">
+        <summary class="lbl" style="cursor:pointer">Cancha y GPS · mapas de OpenStreetMap (gratis)</summary>
+        <div class="gkbox">
+          <div class="gkmeta" id="gpsInfo"></div>
+          <div class="gkrow"><input type="text" id="osmQ" placeholder="Filtrar canchas de Chile, ej: Rocas" aria-label="Filtrar canchas"><button class="btn primary" id="osmLoad" type="button">Buscar canchas de Chile</button></div>
+          <div class="gkout" id="osmOut"></div>
+        </div>
+      </details>
       <details class="field" id="gkSec">
         <summary class="lbl" style="cursor:pointer">GolfKit · datos oficiales de la cancha (solo admin, gasta créditos)</summary>
         <div class="gkbox">
@@ -1243,6 +1259,7 @@ function renderEntry(){
   ${wrongHole}
   <div class="cur"><h3>${esc(S.cfg.nines[h.nine].name)} ${h.num} · Par ${h.par}</h3>${VN.map[h.key]?`<div class="meta">Ventaja ${VN.map[h.key]} · ${(PL.map[h.key]||0)?`<span class="palnote">● ${PL.map[h.key]>1?PL.map[h.key]+" palos":"Tienen palo"} en este hoyo</span>`:"Sin palo en este hoyo"}</div>`:""}<div class="meta">${s.thru?`Gross ${fmt(s.toPar)} · Neto ${fmt(s.net)} tras ${s.thru}`:"Sin scores"}</div></div>
   ${(()=>{const who=(S.por[t.id]||{})[h.key];const tsv=(S.ts[t.id]||{})[h.key];if(typeof cur!=="number"||!who)return "";const n=who==="admin"?"el administrador":(S.jug[who]?S.jug[who].nombre:"");return n?`<div class="porline">Anotado por ${esc(n)}${tsv?" · "+new Date(tsv).toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit",hour12:false}):""}</div>`:""})()}
+  ${gpsBoxHtml(h)}
   <div><div class="lbl">1 · ¿De quién fue la salida?</div>${drives}${hint}</div>
   <div><div class="lbl">2 · Golpes del equipo</div><div class="nums">${nums}</div></div>
   <div class="confirm${ready&&dirty?" armed":""}">
@@ -1261,7 +1278,7 @@ function renderEntry(){
     saveStroke(t.id,h.key,S.draftN,S.drive)};
   $("prevH").onclick=()=>{if(prevI!==null){S.hole=prevI;renderEntry()}};$("nextH").onclick=()=>{if(nextI!==null){S.hole=nextI;renderEntry()}};
   if($("goExp"))$("goExp").onclick=()=>{S.hole=expIdx;renderEntry()};
-  bindCierre(t);
+  bindCierre(t);bindGps(h);
   if($("cSave"))$("cSave").onclick=async()=>{if(!canScore()){toast("Regístrate para registrar concursos");return}const cat=$("cCat").value;const dist=parseFloat(String($("cDist").value).replace(",","."));
     const c=$("cSave").dataset.c;
     if(!(dist>0&&dist<1000)){toast(c==="longdrive"?"Ingresa la distancia en yardas":"Ingresa la distancia en metros");return}
@@ -1797,6 +1814,83 @@ function nfHtml(){const pub=!!S.cfg.publicado,p=proxima();
     <li>Todos los jugadores quedan sin confirmar y la app les pedirá decir si juegan.</li>
     <li>Se mantienen los jugadores, sus índices, tallas y fotos, y las pestañas Campeones y Ucornianos.</li></ul>
     <div class="row2"><button class="btn primary" id="nfYes" type="button"${pub?"":" disabled"}>Sí, abrir la próxima fecha</button><button class="btn" id="nfNo" type="button">Cancelar</button></div></div>`}
+// ---------- GPS (OpenStreetMap) ----------
+const OVERPASS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
+function geoD(a,b){const R=6371000,t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t;const x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function geoC(poly){const n=poly.length;return [poly.reduce((a,p)=>a+p[0],0)/n,poly.reduce((a,p)=>a+p[1],0)/n]}
+const YD=1.0936133;
+async function overpass(q,onTry){let last="";for(let i=0;i<6;i++){const u=OVERPASS[i%OVERPASS.length];if(onTry)onTry(i);
+    try{const r=await fetch(u,{method:"POST",body:"data="+encodeURIComponent(q)});const t=await r.text();if(t.trim()[0]==="{")return JSON.parse(t).elements;last="HTTP "+r.status}catch(e){last=String(e)}
+    await new Promise(r=>setTimeout(r,4000*(i+1)))}throw new Error("OpenStreetMap no respondió ("+last+"). Intenta en unos minutos.")}
+// distancias al green desde un punto
+function greenDist(P,poly){const t=Math.PI/180,k=Math.cos(P[0]*t);const xy=q=>[(q[1]-P[1])*111320*k,(q[0]-P[0])*110540];
+  const pts=[];for(let i=0;i<poly.length;i++){const a=xy(poly[i]),b=xy(poly[(i+1)%poly.length]);for(let s=0;s<4;s++)pts.push([a[0]+(b[0]-a[0])*s/4,a[1]+(b[1]-a[1])*s/4])}
+  const ds=pts.map(q=>Math.hypot(q[0],q[1]));const c=xy(geoC(poly));return {f:Math.min(...ds),c:Math.hypot(c[0],c[1]),b:Math.max(...ds)}}
+S.gpsOn=false;S.gpsPos=null;S.gpsWatch=null;
+function gpsBoxHtml(h){const G=S.cfg.gps;if(!G||!G.h||!G.h[h.key]||!G.h[h.key].g)return "";
+  if(!S.gpsOn)return `<div class="gpsbox"><div class="gpsm"><span>📍 Distancia GPS al green de este hoyo</span><button type="button" class="btn" id="gpsOnBtn">Activar GPS</button></div></div>`;
+  return `<div class="gpsbox" id="gpsBox"><div class="gpsr"><div><b id="gpsF">–</b><span>frente</span></div><div><b id="gpsC">–</b><span>centro</span></div><div><b id="gpsB">–</b><span>fondo</span></div></div>
+    <div class="gpsm"><span id="gpsAcc">Buscando tu ubicación…</span><button type="button" class="linkbtn" id="gpsOffBtn">Apagar GPS</button></div></div>`}
+function gpsPaint(){const G=S.cfg.gps,H=holes(),h=H[S.hole];if(!G||!h||!G.h[h.key]||!$("gpsF"))return;const P=S.gpsPos;if(!P)return;
+  const d=greenDist([P.lat,P.lon],G.h[h.key].g);const far=d.c>1500;
+  $("gpsF").textContent=far?"–":Math.round(d.f*YD);$("gpsC").textContent=far?"–":Math.round(d.c*YD);$("gpsB").textContent=far?"–":Math.round(d.b*YD);
+  $("gpsAcc").textContent=far?`Estás a ${(d.c/1000).toFixed(1)} km de este green`:`Yardas · precisión ±${Math.round(P.acc||0)} m`}
+function bindGps(h){if($("gpsOnBtn"))$("gpsOnBtn").onclick=()=>{if(!navigator.geolocation){toast("Este teléfono no permite usar el GPS");return}
+    S.gpsOn=true;try{localStorage.setItem("fsc-gps","1")}catch(e){}
+    S.gpsWatch=navigator.geolocation.watchPosition(p=>{S.gpsPos={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};gpsPaint()},e=>{if($("gpsAcc"))$("gpsAcc").textContent=e.code===1?"Diste permiso denegado al GPS. Actívalo en la configuración del navegador.":"No se pudo obtener tu ubicación"},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});renderEntry()};
+  if($("gpsOffBtn"))$("gpsOffBtn").onclick=()=>{S.gpsOn=false;try{localStorage.removeItem("fsc-gps")}catch(e){}if(S.gpsWatch!==null)navigator.geolocation.clearWatch(S.gpsWatch);S.gpsWatch=null;renderEntry()};
+  gpsPaint()}
+// --- importación desde OpenStreetMap (admin) ---
+function inPoly(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[0]>p[0])!==(b[0]>p[0])&&p[1]<(b[1]-a[1])*(p[0]-a[0])/(b[0]-a[0])+a[1])c=!c}return c}
+function simplify(poly,max){if(poly.length<=max)return poly;const st=poly.length/max;const o=[];for(let i=0;i<max;i++)o.push(poly[Math.floor(i*st)]);return o}
+function osmBuild(E,outer){const pt=p=>[p.lat,p.lon];const inside=q=>!outer.length||outer.some(o=>inPoly(q,o));
+  const greens=E.filter(e=>e.tags&&e.tags.golf==="green"&&e.geometry).map(e=>({id:e.id,poly:e.geometry.map(pt)})).map(g=>({...g,c:geoC(g.poly)})).filter(g=>inside(g.c));
+  const holesA=E.filter(e=>e.tags&&e.tags.golf==="hole"&&e.geometry&&e.geometry.length>1).map(e=>{const g=e.geometry.map(pt);return {id:e.id,ref:parseInt(e.tags.ref,10)||0,parTag:parseInt(e.tags.par,10)||0,tee:g[0],end:g[g.length-1],line:g,len:g.slice(1).reduce((a,p,i)=>a+geoD(g[i],p),0)}}).filter(h=>inside(h.tee)||inside(h.end));
+  holesA.forEach(h=>{let b=null,bd=90;greens.forEach(g=>{const d=Math.min(geoD(h.end,g.c),...g.poly.map(p=>geoD(h.end,p)));if(d<bd){bd=d;b=g}});h.green=b;const yd=h.len*YD;h.estPar=yd<250?3:yd<480?4:5});
+  const used=new Set(),groups=[];const fromOf=h=>h.green?h.green.c:h.end;
+  const startRefs=holesA.filter(h=>h.ref===1||h.ref===10).sort((a,b)=>a.ref-b.ref||a.id-b.id);
+  // 1ª pasada: solo números de hoyo correlativos; 2ª pasada: completa huecos con el hoyo suelto más cercano
+  startRefs.forEach(s=>{used.add(s.id);groups.push([s])});
+  for(let step=1;step<9;step++){const pairs=[];groups.forEach((ch,gi)=>{if(ch.length!==step)return;const cur=ch[step-1];holesA.filter(h=>!used.has(h.id)&&h.ref===cur.ref+1).forEach(h=>pairs.push({gi,h,d:geoD(fromOf(cur),h.tee)}))});
+    pairs.sort((a,b)=>a.d-b.d).forEach(p=>{const ch=groups[p.gi];if(ch.length!==step||used.has(p.h.id)||p.d>650)return;ch.push(p.h);used.add(p.h.id)})}
+  groups.forEach(ch=>{let cur=ch[ch.length-1];while(ch.length<9){const nx=holesA.filter(h=>!used.has(h.id)&&h.ref!==1&&h.ref!==10).map(h=>({h,d:geoD(fromOf(cur),h.tee)-(h.ref===ch.length+1?100:0)})).sort((a,b)=>a.d-b.d)[0];
+      if(!nx||nx.d>450)break;ch.push(nx.h);used.add(nx.h.id);cur=nx.h}});
+  return {groups,holes:holesA.length,greens:greens.length,left:holesA.filter(h=>!used.has(h.id)).length}}
+function osmSvg(grp){const pts=grp.flatMap(h=>[h.tee,h.end,...(h.green?h.green.poly:[])]);if(!pts.length)return "";
+  const la=pts.map(p=>p[0]),lo=pts.map(p=>p[1]);const mnA=Math.min(...la),mxA=Math.max(...la),mnO=Math.min(...lo),mxO=Math.max(...lo);const k=Math.cos(mnA*Math.PI/180);
+  const W=(mxO-mnO)*k||1e-4,Hh=(mxA-mnA)||1e-4,sc=300/Math.max(W,Hh);const X=p=>((p[1]-mnO)*k*sc+10).toFixed(1),Y=p=>((mxA-p[0])*sc+10).toFixed(1);const vw=W*sc+20,vh=Hh*sc+20;
+  return `<svg viewBox="0 0 ${vw.toFixed(0)} ${vh.toFixed(0)}" role="img" aria-label="Mapa de los hoyos">${grp.map((h,i)=>`<polyline points="${h.line.map(p=>X(p)+","+Y(p)).join(" ")}" fill="none" stroke="#ffffff88" stroke-width="2"/>${h.green?`<polygon points="${h.green.poly.map(p=>X(p)+","+Y(p)).join(" ")}" fill="#3fbf6f" stroke="#bff5cf" stroke-width="1"/>`:""}<circle cx="${X(h.tee)}" cy="${Y(h.tee)}" r="9" fill="#f3cf6e"/><text x="${X(h.tee)}" y="${(+Y(h.tee)+4).toFixed(1)}" font-size="11" font-weight="700" text-anchor="middle" fill="#2e2200">${i+1}</text>`).join("")}</svg>`}
+function gpsInfo(){const G=S.cfg.gps;if(!$("gpsInfo"))return;$("gpsInfo").textContent=G?`GPS activo para ${G.name||"la cancha"}: ${Object.keys(G.h||{}).length} hoyos con green mapeado. Los jugadores lo ven en Ingresar.`:"Sin GPS configurado. Busca la cancha, revisa el mapa de cada vuelta y guarda."}
+S.osm={};
+$("osmLoad").onclick=async()=>{const out=$("osmOut");const q=$("osmQ").value.trim().toLowerCase();
+  let L=null;try{const c=JSON.parse(localStorage.getItem("fsc-osm-cl")||"null");if(c&&Date.now()-c.ts<7*864e5)L=c.L}catch(e){}
+  if(!L){out.innerHTML=`<div class="gkmeta">Descargando canchas de Chile desde OpenStreetMap…</div>`;
+    try{const E=await overpass(`[out:json][timeout:90];area["ISO3166-1"="CL"][admin_level=2]->.cl;(way["leisure"="golf_course"](area.cl);relation["leisure"="golf_course"](area.cl););out tags center;`,i=>{if(i)out.innerHTML=`<div class="gkmeta">OpenStreetMap está ocupado, reintentando (${i})…</div>`});
+      L=E.filter(e=>e.center).map(e=>({t:e.type,id:e.id,n:e.tags.name||e.tags.short_name||"Cancha sin nombre",c:[e.center.lat,e.center.lon],city:e.tags["addr:city"]||""})).sort((a,b)=>a.n.localeCompare(b.n));
+      try{localStorage.setItem("fsc-osm-cl",JSON.stringify({ts:Date.now(),L}))}catch(e){}}catch(e){out.innerHTML=`<div class="gkmeta">${esc(e.message)}</div>`;return}}
+  S.osm.list=L;const F=L.filter(x=>!q||(x.n+" "+x.city).toLowerCase().includes(q));
+  out.innerHTML=`<div>${F.length} canchas${q?` con “${esc(q)}”`:" en Chile"}:</div>`+F.slice(0,60).map(x=>`<div class="gkres"><span><b>${esc(x.n)}</b> <span class="gkmeta">${esc(x.city)}</span></span><button class="btn" type="button" data-osm="${x.t}/${x.id}">Ver hoyos</button></div>`).join("");
+  out.querySelectorAll("[data-osm]").forEach(b=>b.onclick=()=>osmCourse(b.dataset.osm))};
+async function osmCourse(key){const out=$("osmOut");const [t,id]=key.split("/");const x=(S.osm.list||[]).find(c=>c.t===t&&String(c.id)===id)||{n:"Cancha"};
+  out.innerHTML=`<div class="gkmeta">Descargando los hoyos de ${esc(x.n)}…</div>`;
+  let E;try{E=await overpass(`[out:json][timeout:90];${t}(${id});out geom;`)}catch(e){out.innerHTML=`<div class="gkmeta">${esc(e.message)}</div>`;return}
+  const cw=E[0];let outer=[];if(cw&&cw.geometry)outer=[cw.geometry.map(p=>[p.lat,p.lon])];else if(cw&&cw.members)outer=cw.members.filter(m=>m.role!=="inner"&&m.geometry).map(m=>m.geometry.map(p=>[p.lat,p.lon]));
+  const all=outer.flat();if(!all.length){out.innerHTML=`<div class="gkmeta">No se pudo leer el contorno de la cancha.</div>`;return}
+  const pad=.0015,s0=Math.min(...all.map(p=>p[0]))-pad,n0=Math.max(...all.map(p=>p[0]))+pad,w0=Math.min(...all.map(p=>p[1]))-pad,e0=Math.max(...all.map(p=>p[1]))+pad;
+  let F;try{F=await overpass(`[out:json][timeout:90];(way["golf"~"^(hole|green)$"](${s0},${w0},${n0},${e0}););out geom tags;`,i=>{if(i)out.innerHTML=`<div class="gkmeta">OpenStreetMap está ocupado, reintentando (${i})…</div>`})}catch(e){out.innerHTML=`<div class="gkmeta">${esc(e.message)}</div>`;return}
+  const R=osmBuild(F,outer);S.osm.course={name:x.n,key,R};
+  // sugerir vueltas por pares
+  const nines=NINE_IDS.filter(n=>S.cfg.nines[n]);const sug={};const taken=new Set();
+  R.groups.map((g,i)=>({i,best:nines.map(n=>({n,sc:S.cfg.nines[n].pars.reduce((a,p,k)=>a+(g[k]&&g[k].estPar===p?1:0),0)})).sort((a,b)=>b.sc-a.sc)})).sort((a,b)=>(b.best[0]?b.best[0].sc:0)-(a.best[0]?a.best[0].sc:0)).forEach(o=>{const c=o.best.find(b=>!taken.has(b.n)&&b.sc>=5);if(c){sug[o.i]=c.n;taken.add(c.n)}});
+  out.innerHTML=`<div><b>${esc(x.n)}</b>: ${R.holes} hoyos y ${R.greens} greens en el mapa, agrupados en ${R.groups.length} vueltas${R.left?` (${R.left} hoyos sueltos sin agrupar)`:""}. Revisa cada vuelta y elige a cuál corresponde:</div>`+
+    R.groups.map((g,i)=>`<div class="osmgrp"><div class="gkrow"><b>Vuelta ${i+1}</b><span class="gkmeta">${g.length} hoyos · pares estimados por largo: ${g.map(h=>h.estPar).join("-")} · greens ${g.filter(h=>h.green).length}/${g.length}</span></div>${osmSvg(g)}
+      <div class="gkrow"><label class="gkmeta" for="osmA${i}">Corresponde a</label><select id="osmA${i}" data-osmg="${i}"><option value="">— no usar —</option>${nines.map(n=>`<option value="${n}"${sug[i]===n?" selected":""}>${esc(S.cfg.nines[n].name)} (pares ${S.cfg.nines[n].pars.join("-")})</option>`).join("")}</select></div></div>`).join("")+
+    `<div class="gkrow"><button class="btn primary" type="button" id="osmSave">Guardar GPS de esta cancha</button></div><div class="gkmeta">Los pares estimados salen del largo de cada hoyo en el mapa y solo sirven para reconocer la vuelta. No cambian los pares del torneo.</div>`;
+  $("osmSave").onclick=osmSave}
+async function osmSave(){const C=S.osm.course;if(!C)return;const h={};const seen=new Set();let bad=false;
+  C.R.groups.forEach((g,i)=>{const n=$("osmA"+i).value;if(!n)return;if(seen.has(n))bad=true;seen.add(n);g.forEach((hh,k)=>{if(k<9&&hh.green)h[n+(k+1)]={g:simplify(hh.green.poly,20).map(p=>[+p[0].toFixed(6),+p[1].toFixed(6)]),t:[+hh.tee[0].toFixed(6),+hh.tee[1].toFixed(6)]}})});
+  if(bad){toast("Asignaste la misma vuelta dos veces");return}if(!Object.keys(h).length){toast("Elige al menos una vuelta");return}
+  try{await S.db.ref("config/gps").set({name:C.name,osm:C.key,ts:firebaseTime(),h});toast(`GPS guardado: ${Object.keys(h).length} hoyos`);gpsInfo()}catch(e){writeErr(e)}}
 // ---------- GolfKit (solo admin) ----------
 const GK_API="https://api.golfkit.dev/v1/tools/";
 function gkKey(){try{return localStorage.getItem("fsc-gk")||""}catch(e){return ""}}
@@ -1852,7 +1946,7 @@ $("gkNear").onclick=async()=>{let d;try{d=await gkCall("search_courses",{latitud
 $("gkSearch").onclick=async()=>{const q=$("gkQ").value.trim()||"Rocas de Santo Domingo";let d;try{d=await gkCall("search_courses",{query:q,limit:10})}catch(e){return}
   if(1){gkList(d,`Resultados para “${q}”:`);return}
   const L=gkArr(d);$("gkOut").innerHTML=L.length?`<div>Resultados para “${esc(q)}”:</div>`+L.map(x=>{const id=x.courseId??x.id;return `<div class="gkres"><span><b>${esc(gkName(x))}</b> <span class="gkmeta">${esc(gkLoc(x))} · id ${esc(id)}${x.holes?` · ${x.holes} hoyos`:""}</span></span><button class="btn" type="button" data-gkc="${esc(id)}" data-gkn="${esc(gkName(x))}">Usar esta</button></div>`}).join(""):`<div class="gkmeta">No encontró canchas con ese nombre. Prueba con otro texto, por ejemplo “Santo Domingo Chile”.</div>`;bindGk()};
-function renderAll(){renderCountdown();renderJuegaAsk();fillCdAdmin();if(S.isAdmin)gkInfo();renderInsc();renderBets();showGate();renderMe();renderHeader();renderBoard();renderEntry();renderConfig();renderHof();renderUc()}
+function renderAll(){renderCountdown();renderJuegaAsk();fillCdAdmin();if(S.isAdmin){gkInfo();gpsInfo()}renderInsc();renderBets();showGate();renderMe();renderHeader();renderBoard();renderEntry();renderConfig();renderHof();renderUc()}
 
 // ---------- tabs ----------
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>{
@@ -2070,7 +2164,7 @@ function applyConfig(d){
   const c=d.contests||{};
   S.cfg={name:d.name||DEFAULT_NAME,order:order.length?order:["roja","azul"],nines,contests:{longdrive:c.longdrive||"",approach:c.approach||""},podio:!!d.podio,pctSum:typeof d.pctSum==="number"?d.pctSum:10,pctCD:typeof d.pctCD==="number"?d.pctCD:5,
     estado:["previo","en_juego","finalizado"].includes(d.estado)?d.estado:"previo",inicio:d.inicio||0,fin:d.fin||0,publicado:d.publicado||null,ventajas:d.ventajas&&typeof d.ventajas==="object"?d.ventajas:null,
-    golfkit:d.golfkit&&typeof d.golfkit==="object"?d.golfkit:null,
+    golfkit:d.golfkit&&typeof d.golfkit==="object"?d.golfkit:null,gps:d.gps&&typeof d.gps==="object"&&d.gps.h?d.gps:null,
     proxima:d.proxima&&typeof d.proxima==="object"?{nombre:String(d.proxima.nombre||""),ts:Number(d.proxima.ts)||0}:null};
 }
 // ---------- live data ----------
