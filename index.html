@@ -577,6 +577,13 @@ nav.tabs{overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 88%,trans
 .cdgrid span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
 .cdbox.today .cdgrid{display:none}
 .cdbox .cdtoday{margin-top:10px;font:700 22px var(--display);color:#f3cf6e}
+.cdbox .cdconf{margin-top:10px;font-size:14px;font-weight:600;color:#d8e2ff}
+.jgask{display:grid;gap:10px;margin:0 0 14px;padding:14px 16px;border-radius:16px;background:color-mix(in srgb,#f3cf6e 18%,var(--surface));border:2px solid #f3cf6e}
+.jgask b.jt{font:700 20px var(--display);letter-spacing:.01em}
+.jgask .row2{display:flex;flex-wrap:wrap;gap:8px}
+.jgask.done{border-width:1px;background:var(--surface)}
+.nfbox{display:grid;gap:10px;padding:14px;border-radius:14px;border:2px solid var(--green);background:color-mix(in srgb,var(--green) 8%,transparent)}
+.nfbox ul{margin:0;padding-left:18px;font-size:14px;line-height:1.45}
 .cdadm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 @media(max-width:420px){.cdadm{grid-template-columns:1fr}}
 .salbanner{display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:14px;background:#f3cf6e;color:#2e2200}
@@ -636,6 +643,7 @@ nav.tabs{overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 88%,trans
 
   <section id="v-tabla">
     <div id="cdBox"></div>
+    <div id="jgBox"></div>
     <div id="podium"></div>
     <div id="contestBox"></div>
     <div class="board">
@@ -1143,7 +1151,7 @@ function renderBets(){renderBetAdmin();const box=$("betBox");if(!box)return;
 }
 function renderBoard(){
   const box=$("lb");
-  if(!S.teams.length){box.innerHTML=`<div class="empty"><strong>Aún no hay equipos</strong>${S.isAdmin?"Agrégalos en la pestaña Admin.":"Cuando el administrador agregue los equipos aparecerán aquí."}</div>`;return}
+  if(!S.teams.length){$("podium").innerHTML="";if($("contestBox"))$("contestBox").innerHTML="";if($("holeStats"))$("holeStats").innerHTML="";box.innerHTML=`<div class="empty"><strong>Aún no hay equipos</strong>${S.isAdmin?"Agrégalos en la pestaña Admin.":"Cuando el administrador agregue los equipos aparecerán aquí."}</div>`;return}
   const key=S.mode==="net"?"net":"toPar";
   const grp=r=>r.dq?2:r.s.thru?0:1;
   const rows=S.teams.map(t=>({t,s:stats(t),dq:isDQ(t)})).sort((a,b)=>grp(a)-grp(b)||
@@ -1304,7 +1312,7 @@ function renderStateBox(){
     $("rsScores").onclick=()=>doReset(false);$("rsAll").onclick=()=>doReset(true);return}
   box.innerHTML=S.confirmState?`<div class="lbl">¿${action[0]}?</div><p class="sub" style="margin:0">${action[2]}</p>
     <div class="row2"><button class="btn primary" id="stYes">Sí, ${action[0].toLowerCase()}</button><button class="btn" id="stNo">Cancelar</button></div>`
-   :`<div class="strow"><div><div class="lbl">Estado del torneo</div><div class="stlabel s-${st}">${label}</div></div><button class="btn ${st==="en_juego"?"danger":"primary"} stbtn" id="stGo">${action[0]}</button></div><p class="sub" style="margin:0">${info}</p>${st==="finalizado"&&(currentWinner()||currentLoser())?`<button class="btn" id="pubGo">${S.cfg.publicado?"Volver a publicar campeón y ucornianos":"Publicar campeón y ucornianos"}</button>`:""}${st!=="previo"&&S.teams.length?`<div><div class="lbl">Rondas y tarjetas · ${done} de ${S.teams.length}</div>${S.teams.map(t=>{const x=stats(t),c=S.cierre[t.id];return `<div class="tjrow"><span>${esc(t.name)} <small>${c?"✅ cerrada"+(c.ts?" "+hm(c.ts):""):x.thru===x.total?"18 anotados · falta cerrar":x.thru?x.thru+" hoyos":"sin empezar"}</small></span>${c?`<button type="button" class="btn" data-tjv="${esc(t.id)}">Ver tarjeta</button>`:""}</div>`}).join("")}</div>`:""}<button class="linkbtn" id="resetGo">Reiniciar torneo…</button>`;
+   :`<div class="strow"><div><div class="lbl">Estado del torneo</div><div class="stlabel s-${st}">${label}</div></div><button class="btn ${st==="en_juego"?"danger":"primary"} stbtn" id="stGo">${action[0]}</button></div><p class="sub" style="margin:0">${info}</p>${st==="finalizado"&&(currentWinner()||currentLoser())?`<button class="btn" id="pubGo">${S.cfg.publicado?"Volver a publicar campeón y ucornianos":"Publicar campeón y ucornianos"}</button>`:""}${st==="finalizado"?nfHtml():""}${st!=="previo"&&S.teams.length?`<div><div class="lbl">Rondas y tarjetas · ${done} de ${S.teams.length}</div>${S.teams.map(t=>{const x=stats(t),c=S.cierre[t.id];return `<div class="tjrow"><span>${esc(t.name)} <small>${c?"✅ cerrada"+(c.ts?" "+hm(c.ts):""):x.thru===x.total?"18 anotados · falta cerrar":x.thru?x.thru+" hoyos":"sin empezar"}</small></span>${c?`<button type="button" class="btn" data-tjv="${esc(t.id)}">Ver tarjeta</button>`:""}</div>`}).join("")}</div>`:""}<button class="linkbtn" id="resetGo">Reiniciar torneo…</button>`;
   if($("resetGo"))$("resetGo").onclick=()=>{S.confirmReset=true;renderStateBox()};
   box.querySelectorAll("[data-tjv]").forEach(b=>b.onclick=()=>{const t=S.teams.find(x=>x.id===b.dataset.tjv);if(t)verTarjeta(t)});
   if($("stGo"))$("stGo").onclick=()=>{S.confirmState=true;renderStateBox()};
@@ -1313,6 +1321,9 @@ function renderStateBox(){
     if(next==="en_juego"&&st==="previo")upd.inicio=firebaseTime();if(next==="finalizado")upd.fin=firebaseTime();if(st==="finalizado")upd.fin=0;
     S.confirmState=false;try{await S.db.ref("config").update(upd);toast({en_juego:st==="finalizado"?"Torneo reabierto":"¡Torneo iniciado!",finalizado:"Torneo finalizado"}[next]);if(next==="finalizado")setTimeout(openPublish,600)}catch(e){writeErr(e)}};
   if($("pubGo"))$("pubGo").onclick=openPublish;
+  if($("nfGo"))$("nfGo").onclick=()=>{S.confirmNew=true;renderStateBox()};
+  if($("nfNo"))$("nfNo").onclick=()=>{S.confirmNew=false;renderStateBox()};
+  if($("nfYes"))$("nfYes").onclick=()=>{$("nfYes").disabled=true;nfDo()};
 }
 function renderConfig(){
   $("loginForm").hidden=S.isAdmin;$("adminPanel").hidden=!S.isAdmin;
@@ -1723,7 +1734,8 @@ function renderCountdown(){const box=$("cdBox");if(!box||!S.cfg)return;const p=p
   if(box.dataset.sig!==sig){box.dataset.sig=sig;
     box.innerHTML=`<div class="cdbox${today?" today":""}" role="timer" aria-live="off"><div class="cdk">PRÓXIMA FECHA</div><h3>${esc(p.nombre)}</h3><div class="cdw">${esc(cdLabel(p.ts))} · Las Rocas de Santo Domingo</div>
       <div class="cdgrid"><div><b id="cdD"></b><span>días</span></div><div><b id="cdH"></b><span>horas</span></div><div><b id="cdM"></b><span>min</span></div><div><b id="cdS"></b><span>seg</span></div></div>
-      ${today?`<div class="cdtoday">¡Hoy se juega! Nos vemos en la cancha ⛳</div>`:""}</div>`}
+      ${today?`<div class="cdtoday">¡Hoy se juega! Nos vemos en la cancha ⛳</div>`:""}<div class="cdconf" id="cdConf"></div></div>`}
+  if($("cdConf")){const n=S.cfg.estado==="previo"?juegan().length:0;$("cdConf").textContent=n?`✅ ${n} ${n===1?"jugador confirmado":"jugadores confirmados"}`:""}
   if(!today){$("cdD").textContent=d;$("cdH").textContent=pad(h);$("cdM").textContent=pad(m);$("cdS").textContent=pad(sec)}}
 setInterval(()=>{if(!document.hidden)renderCountdown()},1000);
 function toLocalInput(ts){if(!ts)return"";const d=new Date(ts);const z=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`}
@@ -1732,7 +1744,38 @@ $("cdSave").onclick=async()=>{if(!S.db)return;const nombre=$("cdName").value.tri
   if(!nombre||!ts){toast("Escribe el nombre y la fecha y hora");return}
   try{await S.db.ref("config/proxima").set({nombre,ts});toast("Próxima fecha guardada")}catch(e){writeErr(e)}};
 $("cdOff").onclick=async()=>{if(!S.db)return;try{await S.db.ref("config/proxima").set({nombre:"",ts:0});toast("Cuenta regresiva quitada")}catch(e){writeErr(e)}};
-function renderAll(){renderCountdown();fillCdAdmin();renderInsc();renderBets();showGate();renderMe();renderHeader();renderBoard();renderEntry();renderConfig();renderHof();renderUc()}
+function renderJuegaAsk(){const box=$("jgBox");if(!box)return;
+  if(S.cfg.estado!=="previo"||!S.me||!S.jug[S.me]||S.viewer){box.innerHTML="";return}
+  const p=proxima(),nm=p&&p.nombre?p.nombre:"la próxima fecha",jj=jJuega(S.me),j=S.jug[S.me];
+  if(jj!==null){box.innerHTML="";return}
+  const falta=[typeof j.hcp!=="number"?"índice":null,!j.talla?"talla de polera":null].filter(Boolean);
+  box.innerHTML=`<div class="jgask"><b class="jt">¿Juegas ${esc(nm)}?</b><span>Confirma tu asistencia para que te consideremos al armar las categorías y los equipos.${falta.length?` Te falta completar tu <b>${falta.join(" y ")}</b> en Mi perfil.`:" Revisa también que tu índice y tu talla estén al día en Mi perfil."}</span>
+    <div class="row2"><button type="button" class="btn primary" data-ja="1">Sí, juego</button><button type="button" class="btn" data-ja="0">No juego</button><button type="button" class="btn" id="jaProf">Ver mi perfil</button></div></div>`;
+  box.querySelectorAll("[data-ja]").forEach(b=>b.onclick=async()=>{const v=b.dataset.ja==="1";
+    try{await S.db.ref(`jugadores/${S.me}/juega`).set(v);toast(v?"¡Anotado! Juegas "+nm:"Anotado: no juegas esta fecha")}catch(e){toast("No se pudo guardar, intenta de nuevo")}});
+  $("jaProf").onclick=()=>openProfile()}
+// ---------- abrir próxima fecha (admin) ----------
+async function nfBackup(){const nodes=["config","equipos","scores","salidas","ts","por","concursos","apuestas","cierre","tarjetas","jugadores","campeones","ucornianos"];
+  const out={exportado:new Date().toISOString()};for(const n of nodes){try{out[n]=await S.dbGet(n)}catch(e){out[n]=null}}
+  const blob=new Blob([JSON.stringify(out,null,1)],{type:"application/json"});const a=document.createElement("a");
+  const d=new Date(),z=x=>String(x).padStart(2,"0");a.download=`frozen-respaldo-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.json`;a.href=URL.createObjectURL(blob);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+async function nfDo(){if(!S.db||!S.isAdmin)return;
+  try{await nfBackup()}catch(e){toast("No se pudo descargar el respaldo; no se borró nada");return}
+  const u={scores:null,salidas:null,ts:null,por:null,concursos:null,apuestas:null,cierre:null,tarjetas:null,equipos:null,fotos:null,"config/estado":"previo","config/inicio":0,"config/fin":0,"config/podio":false,"config/publicado":null};
+  try{await S.db.ref().update(u)}catch(e){writeErr(e);return}
+  const r={};Object.keys(S.jug).forEach(k=>{if(S.jug[k]&&S.jug[k].juega!==undefined)r[`jugadores/${k}/juega`]=null});
+  try{if(Object.keys(r).length)await S.db.ref().update(r);toast("¡Próxima fecha abierta! Los jugadores ya pueden confirmar")}catch(e){toast("Fecha abierta, pero no se pudieron reiniciar las confirmaciones")}
+  S.confirmNew=false;renderStateBox()}
+function nfHtml(){const pub=!!S.cfg.publicado,p=proxima();
+  if(!S.confirmNew)return `<button class="btn primary" id="nfGo" type="button">🆕 Abrir ${esc(p&&p.nombre?p.nombre:"próxima fecha")}</button>`;
+  return `<div class="nfbox"><b>Abrir ${esc(p&&p.nombre?p.nombre:"la próxima fecha")}</b><ul>
+    <li>${pub?"✅ El campeón y los ucornianos de esta fecha ya están en la historia.":"⚠️ Aún no publicas al campeón y los ucornianos: hazlo primero con el botón de arriba."}</li>
+    <li>Se descarga un respaldo completo de esta fecha (archivo .json) antes de borrar nada.</li>
+    <li>Se borran equipos, scores, salidas, concursos, apuestas y tarjetas de esta fecha.</li>
+    <li>Todos los jugadores quedan sin confirmar y la app les pedirá decir si juegan.</li>
+    <li>Se mantienen los jugadores, sus índices, tallas y fotos, y las pestañas Campeones y Ucornianos.</li></ul>
+    <div class="row2"><button class="btn primary" id="nfYes" type="button"${pub?"":" disabled"}>Sí, abrir la próxima fecha</button><button class="btn" id="nfNo" type="button">Cancelar</button></div></div>`}
+function renderAll(){renderCountdown();renderJuegaAsk();fillCdAdmin();renderInsc();renderBets();showGate();renderMe();renderHeader();renderBoard();renderEntry();renderConfig();renderHof();renderUc()}
 
 // ---------- tabs ----------
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>{
