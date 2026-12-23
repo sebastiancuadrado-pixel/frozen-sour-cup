@@ -1151,7 +1151,7 @@ function renderBets(){renderBetAdmin();const box=$("betBox");if(!box)return;
 }
 function renderBoard(){
   const box=$("lb");
-  if(!S.teams.length){$("podium").innerHTML="";if($("contestBox"))$("contestBox").innerHTML="";if($("holeStats"))$("holeStats").innerHTML="";box.innerHTML=`<div class="empty"><strong>Aún no hay equipos</strong>${S.isAdmin?"Agrégalos en la pestaña Admin.":"Cuando el administrador agregue los equipos aparecerán aquí."}</div>`;return}
+  if(!S.teams.length){$("podium").innerHTML="";$("ticker").hidden=true;if($("contestBox"))$("contestBox").innerHTML="";if($("holeStats"))$("holeStats").innerHTML="";box.innerHTML=`<div class="empty"><strong>Aún no hay equipos</strong>${S.isAdmin?"Agrégalos en la pestaña Admin.":"Cuando el administrador agregue los equipos aparecerán aquí."}</div>`;return}
   const key=S.mode==="net"?"net":"toPar";
   const grp=r=>r.dq?2:r.s.thru?0:1;
   const rows=S.teams.map(t=>({t,s:stats(t),dq:isDQ(t)})).sort((a,b)=>grp(a)-grp(b)||
