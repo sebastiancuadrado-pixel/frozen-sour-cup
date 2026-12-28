@@ -151,7 +151,12 @@ td.score small{display:block;color:var(--muted);font-size:12px}
 .ninerow{display:grid;gap:4px;margin-bottom:8px}
 .ninelbl{font-family:var(--display);font-weight:600;font-size:13px;letter-spacing:.1em;text-transform:uppercase;display:flex;align-items:center;gap:6px}
 .ninelbl::before,.np::before{content:"";width:10px;height:10px;border-radius:50%;flex:none;border:1px solid var(--line)}
+.ninelbl::before,.np::before{background:var(--nc,#9aa3bd)}
 .n-roja::before{background:var(--roja)} .n-azul::before{background:var(--azul)} .n-blanca::before{background:#fff}
+.crs{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.crs.on b{color:var(--green)}
+.crnew{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:12px}
+.crnew input{width:100%}
 .holes{grid-template-columns:repeat(9,minmax(0,1fr))!important}
 .ninepick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .np{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:10px 8px;cursor:pointer;display:grid;justify-items:center;gap:3px;font:600 16px var(--display);letter-spacing:.04em;text-transform:uppercase;position:relative}
@@ -775,6 +780,11 @@ nav.tabs{overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 88%,trans
           <details><summary class="gkmeta" style="cursor:pointer">Respuesta técnica de la última consulta</summary><div class="gkraw" id="gkRaw"></div></details>
         </div>
       </details>
+      <div class="field">
+        <div class="lbl">Cancha del torneo</div>
+        <div class="gkout" id="crsBox"></div>
+        <div class="gkmeta">Para agregar otra cancha: abre “Cancha y GPS · mapas de OpenStreetMap”, busca la cancha, aprieta “Ver hoyos” y luego “Crear cancha nueva con estas vueltas”.</div>
+      </div>
       <div>
         <div class="lbl">Vueltas a jugar (en orden)</div>
         <div class="ninepick" id="ninePick"></div>
@@ -963,6 +973,12 @@ const DEFAULT_NINES={
   blanca:{name:"Blanca",pars:[4,4,3,5,4,4,4,3,5]}
 };
 const NINE_IDS=["roja","azul","blanca"];
+const COURSE_DEFAULT="lasrocas",COURSE_DEFAULT_NAME="Las Rocas de Santo Domingo";
+const NINE_COLORS=["#e8564a","#4f8fe8","#f2f2f2","#3fbf6f","#f3b25a","#b07ae8"];
+const normTxt=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function nineIds(){return Object.keys(S.cfg.nines)}
+function nineStyle(id,i){const n=S.cfg.nines[id];const c=n&&n.color;return c?` style="--nc:${c}"`:""}
+function courseName(){const c=S.cfg.canchas&&S.cfg.canchas[S.cfg.cancha];return (c&&c.name)||COURSE_DEFAULT_NAME}
 // Ventaja de cada hoyo dentro de su vuelta (1 = más difícil). Fuente: tarjeta publicada de Las Rocas (Roja y Azul).
 const DEFAULT_SI={roja:[7,5,3,6,1,9,4,8,2],azul:[2,4,9,7,6,3,1,8,5],blanca:null};
 const S={cierre:{},tjDraft:{},tjCache:{},uc:{},ucForm:null,me:null,viewer:false,por:{},jugLoaded:false,jfotos:{},hof:{},hofForm:null,jug:{},fotos:{},formFotos:{},ts:{},concursos:{},seenTs:Date.now(),cfg:{name:DEFAULT_NAME,order:["roja","azul"],nines:JSON.parse(JSON.stringify(DEFAULT_NINES)),contests:{longdrive:"",approach:""},podio:false,estado:"previo",inicio:0,fin:0},
@@ -1245,7 +1261,7 @@ function renderEntry(){
     let cells="";n.pars.forEach((p,i)=>{const v=sc[id+(i+1)];const gi=ni*9+i;
       const st=t.salida===id+(i+1);const pk=PL.map[id+(i+1)]||0;
       cells+=`<button class="hb${typeof v==="number"?" done":""}${st?" start":""}" data-i="${gi}" aria-pressed="${gi===S.hole}" title="${st?"Hoyo de salida · ":""}${pk?(pk>1?pk+" palos":"Tienen palo"):"Sin palo"}">${pk?`<i class="pal" aria-hidden="true">${"●".repeat(Math.min(pk,3))}</i>`:""}<b>${st?"🚩":""}${i+1}</b><span>${typeof v==="number"?v:"·"}</span></button>`});
-    ninesHtml+=`<div class="ninerow"><div class="ninelbl n-${id}">${esc(n.name)}</div><div class="holes">${cells}</div></div>`});
+    ninesHtml+=`<div class="ninerow"><div class="ninelbl n-${id}"${nineStyle(id)}>${esc(n.name)}</div><div class="holes">${cells}</div></div>`});
   const names={"-3":"Albatros","-2":"Eagle","-1":"Birdie","0":"Par","1":"Bogey","2":"Doble","3":"Triple"};
   let nums="";for(let n=1;n<=10;n++){const d=n-h.par;nums+=`<button class="nb${d===0?" par":""}${S.draftN===n?" sel":""}" data-n="${n}"${dis}><b>${n}</b><span>${n===1?"Hoyo en uno":(names[d]||(d>0?"+"+d:""))}</span></button>`}
   const s=stats(t);
@@ -1370,9 +1386,9 @@ function renderConfig(){
   renderStateBox();renderJug();
   if(document.activeElement!==$("cfgName")&&S.draftOrder===null)$("cfgName").value=S.cfg.name||"";
   const order=S.draftOrder||S.cfg.order;
-  $("ninePick").innerHTML=NINE_IDS.map(id=>{const i=order.indexOf(id);const n=S.cfg.nines[id]||DEFAULT_NINES[id];
-    return `<button class="np n-${id}" data-n="${id}" aria-pressed="${i>=0}"><span class="ord">${i>=0?(i+1)+"ª":""}</span>${esc(n.name)}<small>Par ${n.pars.reduce((a,b)=>a+b,0)}</small></button>`}).join("");
-  const parTot=order.reduce((a,id)=>a+(S.cfg.nines[id]||DEFAULT_NINES[id]).pars.reduce((x,y)=>x+y,0),0);
+  $("ninePick").innerHTML=nineIds().map(id=>{const i=order.indexOf(id);const n=S.cfg.nines[id];
+    return `<button class="np n-${id}"${nineStyle(id)} data-n="${id}" aria-pressed="${i>=0}"><span class="ord">${i>=0?(i+1)+"ª":""}</span>${esc(n.name)}<small>Par ${n.pars.reduce((a,b)=>a+b,0)}</small></button>`}).join("");
+  const parTot=order.reduce((a,id)=>a+(S.cfg.nines[id]?S.cfg.nines[id].pars.reduce((x,y)=>x+y,0):0),0);
   $("nineSum").textContent=order.length?`${order.map(id=>S.cfg.nines[id].name).join(" → ")} · ${order.length*9} hoyos · Par ${parTot}${S.draftOrder?" · sin guardar":""}`:"Elige al menos una vuelta.";
   $("ninePick").querySelectorAll(".np").forEach(b=>b.onclick=()=>{
     const o=(S.draftOrder||S.cfg.order).slice();const i=o.indexOf(b.dataset.n);if(i>=0)o.splice(i,1);else o.push(b.dataset.n);
@@ -1383,9 +1399,9 @@ function renderConfig(){
     sel.innerHTML=`<option value="">Sin concurso</option>`+H.map(h=>`<option value="${h.key}"${h.key===cur?" selected":""}>${esc(holeLabel(h))} · Par ${h.par}</option>`).join("")});
   $("podioBtn").textContent=S.cfg.podio?"Ocultar podio":"Mostrar podio ahora";
   const pe=$("cfgPars");
-  if(!pe.contains(document.activeElement)){pe.innerHTML=NINE_IDS.map(id=>{const n=S.cfg.nines[id];
+  if(!pe.contains(document.activeElement)){pe.innerHTML=nineIds().map(id=>{const n=S.cfg.nines[id];
     const VN=ventajas().map,on=S.cfg.order.includes(id);
-    return `<div class="parnine"><div class="ninelbl n-${id}">${esc(n.name)}</div><div class="pars">${n.pars.map((v,i)=>`<label>${i+1}<input type="number" id="par-${id}-${i+1}" min="3" max="6" value="${v}"></label>`).join("")}</div>${on?`<div class="sub" style="margin:4px 0 0;font-size:12px">Ventaja (1 = hoyo más difícil de los ${holes().length})</div><div class="pars vents">${n.pars.map((v,i)=>`<label>V${i+1}<input type="number" id="si-${id}-${i+1}" min="1" max="${holes().length}" value="${VN[id+(i+1)]||""}"></label>`).join("")}</div>`:""}</div>`}).join("")}
+    return `<div class="parnine"><div class="ninelbl n-${id}"${nineStyle(id)}>${esc(n.name)}</div><div class="pars">${n.pars.map((v,i)=>`<label>${i+1}<input type="number" id="par-${id}-${i+1}" min="3" max="6" value="${v}"></label>`).join("")}</div>${on?`<div class="sub" style="margin:4px 0 0;font-size:12px">Ventaja (1 = hoyo más difícil de los ${holes().length})</div><div class="pars vents">${n.pars.map((v,i)=>`<label>V${i+1}<input type="number" id="si-${id}-${i+1}" min="1" max="${holes().length}" value="${VN[id+(i+1)]||""}"></label>`).join("")}</div>`:""}</div>`}).join("")}
   $("teamCount").textContent=`${S.teams.length} de ${MAX_TEAMS}`;
   const full=S.teams.length>=MAX_TEAMS&&!S.editId;$("addForm").hidden=full;$("fullNote").hidden=!full;syncForm();
   const pl=$("plist");
@@ -1662,9 +1678,9 @@ function openHof(id,pre){const c=id?S.hof[id]:(pre||{});S.hofForm={id:id||null,f
   $("hofTitle").textContent=id?"Editar campeón":"Agregar campeón";
   $("hofAnio").value=c.anio||"";$("hofEd").value=c.edicion||"";$("hofEquipo").value=c.equipo||"";$("hofJug").value=c.jugadores||"";
   $("hofRes").value=c.resultado||"";$("hofCancha").value=c.cancha||"";$("hofNota").value=c.nota||"";setHofPhoto();renderHof();$("hofForm").scrollIntoView({behavior:"smooth",block:"start"})}
-$("hofAdd").onclick=()=>openHof(null,{anio:new Date().getFullYear()-1,cancha:"Las Rocas de Santo Domingo"});
+$("hofAdd").onclick=()=>openHof(null,{anio:new Date().getFullYear()-1,cancha:courseName()});
 $("hofCurrent").onclick=()=>{const w=currentWinner();if(!w)return;
-  openHof(null,{anio:new Date().getFullYear(),equipo:w.t.name,jugadores:CATS.map(c=>w.t.players&&w.t.players[c]).filter(Boolean).join(", "),resultado:`${dec(w.s.netStrokes)} neto (${fmt(w.s.net)})`,cancha:"Las Rocas de Santo Domingo"})};
+  openHof(null,{anio:new Date().getFullYear(),equipo:w.t.name,jugadores:CATS.map(c=>w.t.players&&w.t.players[c]).filter(Boolean).join(", "),resultado:`${dec(w.s.netStrokes)} neto (${fmt(w.s.net)})`,cancha:courseName()})};
 $("hofCancel").onclick=()=>{S.hofForm=null;renderHof()};
 $("hofFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f||!S.hofForm)return;try{S.hofForm.foto=await shrinkTo(f,900,.72);S.hofForm.changed=true;setHofPhoto()}catch(err){toast("No se pudo leer esa imagen")}};
 $("hofPhDel").onclick=()=>{S.hofForm.foto="";S.hofForm.changed=true;setHofPhoto()};
@@ -1677,7 +1693,7 @@ $("hofForm").addEventListener("submit",async e=>{e.preventDefault();if(!S.db||!S
   try{await S.db.ref().update(hofSaveUpd("campeones",id,d,S.hofForm,S.hofForm.id?S.hof[id]:null));S.hofForm=null;toast(`Campeón ${anio} guardado`);renderHof()}catch(err){writeErr(err)}
   $("hofSave").disabled=false});
 // ---------- ucornianos (últimos de cada edición) ----------
-function pubEntry(w){return {anio:new Date().getFullYear(),edicion:"",equipo:w.t.name,jugadores:CATS.map(c=>w.t.players&&w.t.players[c]).filter(Boolean).join(", "),resultado:`${dec(w.s.netStrokes)} neto (${fmt(w.s.net)})`,cancha:"Las Rocas de Santo Domingo",nota:""}}
+function pubEntry(w){return {anio:new Date().getFullYear(),edicion:"",equipo:w.t.name,jugadores:CATS.map(c=>w.t.players&&w.t.players[c]).filter(Boolean).join(", "),resultado:`${dec(w.s.netStrokes)} neto (${fmt(w.s.net)})`,cancha:courseName(),nota:""}}
 function openPublish(){if(!S.isAdmin)return;const w=currentWinner(),l=currentLoser();const lo=l&&w&&l.t.id===w.t.id?null:l;
   if(!w&&!lo){toast("No hay equipos que hayan terminado los 18 hoyos sin descalificación");return}
   S.pub={w,l:lo};const p=S.cfg.publicado||{};
@@ -1716,9 +1732,9 @@ function openUc(id,pre){const c=id?S.uc[id]:(pre||{});S.ucForm={id:id||null,foto
   $("ucTitle").textContent=id?"Editar ucorniano":"Agregar ucorniano";
   $("ucAnio").value=c.anio||"";$("ucEd").value=c.edicion||"";$("ucEquipo").value=c.equipo||"";$("ucJug").value=c.jugadores||"";
   $("ucRes").value=c.resultado||"";$("ucCancha").value=c.cancha||"";$("ucNota").value=c.nota||"";setUcPhoto();renderUc();$("ucForm").scrollIntoView({behavior:"smooth",block:"start"})}
-$("ucAdd").onclick=()=>openUc(null,{anio:new Date().getFullYear()-1,cancha:"Las Rocas de Santo Domingo"});
+$("ucAdd").onclick=()=>openUc(null,{anio:new Date().getFullYear()-1,cancha:courseName()});
 $("ucCurrent").onclick=()=>{const w=currentLoser();if(!w)return;
-  openUc(null,{anio:new Date().getFullYear(),equipo:w.t.name,jugadores:CATS.map(c=>w.t.players&&w.t.players[c]).filter(Boolean).join(", "),resultado:`${dec(w.s.netStrokes)} neto (${fmt(w.s.net)})`,cancha:"Las Rocas de Santo Domingo"})};
+  openUc(null,{anio:new Date().getFullYear(),equipo:w.t.name,jugadores:CATS.map(c=>w.t.players&&w.t.players[c]).filter(Boolean).join(", "),resultado:`${dec(w.s.netStrokes)} neto (${fmt(w.s.net)})`,cancha:courseName()})};
 $("ucCancel").onclick=()=>{S.ucForm=null;renderUc()};
 $("ucFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f||!S.ucForm)return;try{S.ucForm.foto=await shrinkTo(f,900,.72);S.ucForm.changed=true;setUcPhoto()}catch(err){toast("No se pudo leer esa imagen")}};
 $("ucPhDel").onclick=()=>{S.ucForm.foto="";S.ucForm.changed=true;setUcPhoto()};
@@ -1862,13 +1878,13 @@ function osmSvg(grp){const pts=grp.flatMap(h=>[h.tee,h.end,...(h.green?h.green.p
   return `<svg viewBox="0 0 ${vw.toFixed(0)} ${vh.toFixed(0)}" role="img" aria-label="Mapa de los hoyos">${grp.map((h,i)=>`<polyline points="${h.line.map(p=>X(p)+","+Y(p)).join(" ")}" fill="none" stroke="#ffffff88" stroke-width="2"/>${h.green?`<polygon points="${h.green.poly.map(p=>X(p)+","+Y(p)).join(" ")}" fill="#3fbf6f" stroke="#bff5cf" stroke-width="1"/>`:""}<circle cx="${X(h.tee)}" cy="${Y(h.tee)}" r="9" fill="#f3cf6e"/><text x="${X(h.tee)}" y="${(+Y(h.tee)+4).toFixed(1)}" font-size="11" font-weight="700" text-anchor="middle" fill="#2e2200">${i+1}</text>`).join("")}</svg>`}
 function gpsInfo(){const G=S.cfg.gps;if(!$("gpsInfo"))return;$("gpsInfo").textContent=G?`GPS activo para ${G.name||"la cancha"}: ${Object.keys(G.h||{}).length} hoyos con green mapeado. Los jugadores lo ven en Ingresar.`:"Sin GPS configurado. Busca la cancha, revisa el mapa de cada vuelta y guarda."}
 S.osm={};
-$("osmLoad").onclick=async()=>{const out=$("osmOut");const q=$("osmQ").value.trim().toLowerCase();
+$("osmLoad").onclick=async()=>{const out=$("osmOut");const q=normTxt($("osmQ").value.trim());
   let L=null;try{const c=JSON.parse(localStorage.getItem("fsc-osm-cl")||"null");if(c&&Date.now()-c.ts<7*864e5)L=c.L}catch(e){}
   if(!L){out.innerHTML=`<div class="gkmeta">Descargando canchas de Chile desde OpenStreetMap…</div>`;
     try{const E=await overpass(`[out:json][timeout:90];area["ISO3166-1"="CL"][admin_level=2]->.cl;(way["leisure"="golf_course"](area.cl);relation["leisure"="golf_course"](area.cl););out tags center;`,i=>{if(i)out.innerHTML=`<div class="gkmeta">OpenStreetMap está ocupado, reintentando (${i})…</div>`});
       L=E.filter(e=>e.center).map(e=>({t:e.type,id:e.id,n:e.tags.name||e.tags.short_name||"Cancha sin nombre",c:[e.center.lat,e.center.lon],city:e.tags["addr:city"]||""})).sort((a,b)=>a.n.localeCompare(b.n));
       try{localStorage.setItem("fsc-osm-cl",JSON.stringify({ts:Date.now(),L}))}catch(e){}}catch(e){out.innerHTML=`<div class="gkmeta">${esc(e.message)}</div>`;return}}
-  S.osm.list=L;const F=L.filter(x=>!q||(x.n+" "+x.city).toLowerCase().includes(q));
+  S.osm.list=L;const F=L.filter(x=>!q||q.split(/\s+/).every(w=>normTxt(x.n+" "+x.city).includes(w)));
   out.innerHTML=`<div>${F.length} canchas${q?` con “${esc(q)}”`:" en Chile"}:</div>`+F.slice(0,60).map(x=>`<div class="gkres"><span><b>${esc(x.n)}</b> <span class="gkmeta">${esc(x.city)}</span></span><button class="btn" type="button" data-osm="${x.t}/${x.id}">Ver hoyos</button></div>`).join("");
   out.querySelectorAll("[data-osm]").forEach(b=>b.onclick=()=>osmCourse(b.dataset.osm))};
 async function osmCourse(key){const out=$("osmOut");const [t,id]=key.split("/");const x=(S.osm.list||[]).find(c=>c.t===t&&String(c.id)===id)||{n:"Cancha"};
@@ -1880,17 +1896,54 @@ async function osmCourse(key){const out=$("osmOut");const [t,id]=key.split("/");
   let F;try{F=await overpass(`[out:json][timeout:90];(way["golf"~"^(hole|green)$"](${s0},${w0},${n0},${e0}););out geom tags;`,i=>{if(i)out.innerHTML=`<div class="gkmeta">OpenStreetMap está ocupado, reintentando (${i})…</div>`})}catch(e){out.innerHTML=`<div class="gkmeta">${esc(e.message)}</div>`;return}
   const R=osmBuild(F,outer);S.osm.course={name:x.n,key,R};
   // sugerir vueltas por pares
-  const nines=NINE_IDS.filter(n=>S.cfg.nines[n]);const sug={};const taken=new Set();
+  const nines=nineIds();const sug={};const taken=new Set();
   R.groups.map((g,i)=>({i,best:nines.map(n=>({n,sc:S.cfg.nines[n].pars.reduce((a,p,k)=>a+(g[k]&&g[k].estPar===p?1:0),0)})).sort((a,b)=>b.sc-a.sc)})).sort((a,b)=>(b.best[0]?b.best[0].sc:0)-(a.best[0]?a.best[0].sc:0)).forEach(o=>{const c=o.best.find(b=>!taken.has(b.n)&&b.sc>=5);if(c){sug[o.i]=c.n;taken.add(c.n)}});
   out.innerHTML=`<div><b>${esc(x.n)}</b>: ${R.holes} hoyos y ${R.greens} greens en el mapa, agrupados en ${R.groups.length} vueltas${R.left?` (${R.left} hoyos sueltos sin agrupar)`:""}. Revisa cada vuelta y elige a cuál corresponde:</div>`+
     R.groups.map((g,i)=>`<div class="osmgrp"><div class="gkrow"><b>Vuelta ${i+1}</b><span class="gkmeta">${g.length} hoyos · pares estimados por largo: ${g.map(h=>h.estPar).join("-")} · greens ${g.filter(h=>h.green).length}/${g.length}</span></div>${osmSvg(g)}
       <div class="gkrow"><label class="gkmeta" for="osmA${i}">Corresponde a</label><select id="osmA${i}" data-osmg="${i}"><option value="">— no usar —</option>${nines.map(n=>`<option value="${n}"${sug[i]===n?" selected":""}>${esc(S.cfg.nines[n].name)} (pares ${S.cfg.nines[n].pars.join("-")})</option>`).join("")}</select></div></div>`).join("")+
-    `<div class="gkrow"><button class="btn primary" type="button" id="osmSave">Guardar GPS de esta cancha</button></div><div class="gkmeta">Los pares estimados salen del largo de cada hoyo en el mapa y solo sirven para reconocer la vuelta. No cambian los pares del torneo.</div>`;
-  $("osmSave").onclick=osmSave}
+    `<div class="gkrow"><button class="btn primary" type="button" id="osmSave">Usar este GPS en la cancha actual (${esc(courseName())})</button></div><div class="gkmeta">Los pares estimados salen del largo de cada hoyo en el mapa y solo sirven para reconocer la vuelta. No cambian los pares del torneo.</div>
+    <div class="crnew"><b>O crear una cancha nueva con estas vueltas</b>
+      <label class="gkmeta" for="crName">Nombre de la cancha</label><input type="text" id="crName" maxlength="40" value="${esc(x.n)}">
+      ${R.groups.map((g,i)=>`<div class="gkrow"><label class="gkmeta"><input type="checkbox" id="crUse${i}"${g.length>=9?" checked":" disabled"}> Vuelta ${i+1} (${g.length} hoyos)</label><input type="text" id="crN${i}" maxlength="16" aria-label="Nombre de la vuelta ${i+1}" value="${R.groups.length===2?(i?"Vuelta":"Ida"):"Vuelta "+(i+1)}"></div>`).join("")}
+      <div class="gkrow"><button class="btn" type="button" id="crMake">Crear cancha nueva con estas vueltas</button></div>
+      <div class="gkmeta">Los pares parten estimados por el largo de cada hoyo y las ventajas en blanco: corrígelos con la tarjeta del club después de elegirla.</div></div>`;
+  $("osmSave").onclick=osmSave;$("crMake").onclick=osmCreate}
 async function osmSave(){const C=S.osm.course;if(!C)return;const h={};const seen=new Set();let bad=false;
   C.R.groups.forEach((g,i)=>{const n=$("osmA"+i).value;if(!n)return;if(seen.has(n))bad=true;seen.add(n);g.forEach((hh,k)=>{if(k<9&&hh.green)h[n+(k+1)]={g:simplify(hh.green.poly,20).map(p=>[+p[0].toFixed(6),+p[1].toFixed(6)]),t:[+hh.tee[0].toFixed(6),+hh.tee[1].toFixed(6)]}})});
   if(bad){toast("Asignaste la misma vuelta dos veces");return}if(!Object.keys(h).length){toast("Elige al menos una vuelta");return}
   try{await S.db.ref("config/gps").set({name:C.name,osm:C.key,ts:firebaseTime(),h});toast(`GPS guardado: ${Object.keys(h).length} hoyos`);gpsInfo()}catch(e){writeErr(e)}}
+// ---------- varias canchas (admin) ----------
+function courseLib(){const L=JSON.parse(JSON.stringify(S.cfg.canchas||{}));if(!L[COURSE_DEFAULT])L[COURSE_DEFAULT]={name:COURSE_DEFAULT_NAME};
+  // la cancha activa siempre refleja lo que está en uso
+  const cur=S.cfg.cancha;L[cur]=Object.assign(L[cur]||{},{name:(L[cur]&&L[cur].name)||COURSE_DEFAULT_NAME,nines:S.cfg.nines,order:S.cfg.order,ventajas:S.cfg.ventajas||null,gps:S.cfg.gps||null});return L}
+function courseLocked(){return S.cfg.estado!=="previo"||Object.keys(S.scores||{}).some(k=>S.scores[k]&&Object.keys(S.scores[k]).length)}
+function renderCourses(){const box=$("crsBox");if(!box)return;const L=courseLib(),cur=S.cfg.cancha,lock=courseLocked();
+  box.innerHTML=Object.entries(L).sort((a,b)=>(a[0]===cur?-1:b[0]===cur?1:a[1].name.localeCompare(b[1].name))).map(([id,c])=>{const nn=c.nines?Object.keys(c.nines).length:0;const gp=c.gps&&c.gps.h?Object.keys(c.gps.h).length:0;
+    return `<div class="crs${id===cur?" on":""}"><span><b>${esc(c.name)}</b> <span class="gkmeta">${nn||3} vueltas de 9${gp?` · GPS en ${gp} hoyos`:" · sin GPS"}${id===cur?" · en uso":""}</span></span>${id===cur?"":`<span class="gkrow"><button class="btn" type="button" data-crs="${id}"${lock?" disabled":""}>Usar esta</button>${id===COURSE_DEFAULT?"":`<button class="linkbtn" type="button" data-crdel="${id}">Quitar</button>`}</span>`}</div>`}).join("")+
+    (lock?`<div class="gkmeta">Solo se puede cambiar de cancha con el torneo “Por comenzar” y sin scores anotados.</div>`:"");
+  box.querySelectorAll("[data-crs]").forEach(b=>b.onclick=()=>useCourse(b.dataset.crs));
+  box.querySelectorAll("[data-crdel]").forEach(b=>b.onclick=async()=>{const id=b.dataset.crdel;if(S.confirmCrDel!==id){S.confirmCrDel=id;b.textContent="Confirmar quitar";return}
+    S.confirmCrDel=null;try{await S.db.ref("config/canchas/"+id).set(null);toast("Cancha quitada")}catch(e){writeErr(e)}})}
+async function useCourse(id){if(courseLocked()){toast("No se puede cambiar de cancha con scores anotados");return}
+  const L=courseLib();const C=L[id];if(!C)return;
+  let nines=C.nines,order=C.order;if(id===COURSE_DEFAULT&&!nines){nines=JSON.parse(JSON.stringify(DEFAULT_NINES));order=["roja","azul"]}
+  if(!nines||!Object.keys(nines).length){toast("Esa cancha no tiene vueltas");return}
+  if(!order||!order.length)order=Object.keys(nines).slice(0,2);
+  const cur=S.cfg.cancha;const u={};
+  u["canchas/"+cur]=L[cur];u["canchas/"+id]=Object.assign({},C,{nines,order});
+  u.cancha=id;u.nines=nines;u.order=order;u.ventajas=C.ventajas||null;u.gps=C.gps||null;u.contests={longdrive:"",approach:""};
+  try{await S.db.ref("config").update(u);S.draftOrder=null;toast("Cancha en uso: "+C.name)}catch(e){writeErr(e)}}
+function slugNine(name,taken){let b=normTxt(name).replace(/[^a-z]/g,"").slice(0,8)||"cancha";let id=b,i=0;const L="abcdefghijklmnopqrstuvwxyz";while(taken.has(id)){id=b.slice(0,7)+L[i++]}taken.add(id);return id}
+async function osmCreate(){const C=S.osm.course;if(!C)return;const nm=($("crName").value||C.name).trim();if(!nm){toast("Ponle nombre a la cancha");return}
+  const L=courseLib();const taken=new Set();Object.values(L).forEach(c=>c.nines&&Object.keys(c.nines).forEach(k=>taken.add(k)));NINE_IDS.forEach(k=>taken.add(k));
+  const cidBase=normTxt(nm).replace(/[^a-z0-9]/g,"").slice(0,20)||"cancha";let cid=cidBase,k=2;while(L[cid])cid=cidBase.slice(0,18)+k++;
+  const pre=normTxt(nm).replace(/[^a-z]/g,"").slice(0,5)||"c";const nines={},h={},order=[];
+  C.R.groups.forEach((g,i)=>{if(!$("crUse"+i)||!$("crUse"+i).checked||g.length<9)return;const vn=($("crN"+i).value||("Vuelta "+(i+1))).trim();const nid=slugNine(pre+vn,taken);
+    nines[nid]={name:vn,pars:g.slice(0,9).map(x=>x.estPar),color:NINE_COLORS[order.length%NINE_COLORS.length]};order.push(nid);
+    g.slice(0,9).forEach((x,j)=>{if(x.green)h[nid+(j+1)]={g:simplify(x.green.poly,20).map(p=>[+p[0].toFixed(6),+p[1].toFixed(6)]),t:[+x.tee[0].toFixed(6),+x.tee[1].toFixed(6)]}})});
+  if(!order.length){toast("Marca al menos una vuelta completa de 9 hoyos");return}
+  const rec={name:nm,nines,order:order.slice(0,2),ventajas:null,gps:{name:nm,osm:C.key,ts:firebaseTime(),h}};
+  try{await S.db.ref("config/canchas/"+cid).set(rec);toast(`Cancha creada: ${nm}. Revisa los pares y las ventajas antes de usarla.`);$("osmOut").innerHTML=`<div>✅ <b>${esc(nm)}</b> quedó guardada con ${order.length} vueltas. Para jugarla, aprieta “Usar esta” en “Cancha del torneo” y luego revisa los pares y ventajas.</div>`}catch(e){writeErr(e)}}
 // ---------- GolfKit (solo admin) ----------
 const GK_API="https://api.golfkit.dev/v1/tools/";
 function gkKey(){try{return localStorage.getItem("fsc-gk")||""}catch(e){return ""}}
@@ -1946,7 +1999,7 @@ $("gkNear").onclick=async()=>{let d;try{d=await gkCall("search_courses",{latitud
 $("gkSearch").onclick=async()=>{const q=$("gkQ").value.trim()||"Rocas de Santo Domingo";let d;try{d=await gkCall("search_courses",{query:q,limit:10})}catch(e){return}
   if(1){gkList(d,`Resultados para “${q}”:`);return}
   const L=gkArr(d);$("gkOut").innerHTML=L.length?`<div>Resultados para “${esc(q)}”:</div>`+L.map(x=>{const id=x.courseId??x.id;return `<div class="gkres"><span><b>${esc(gkName(x))}</b> <span class="gkmeta">${esc(gkLoc(x))} · id ${esc(id)}${x.holes?` · ${x.holes} hoyos`:""}</span></span><button class="btn" type="button" data-gkc="${esc(id)}" data-gkn="${esc(gkName(x))}">Usar esta</button></div>`}).join(""):`<div class="gkmeta">No encontró canchas con ese nombre. Prueba con otro texto, por ejemplo “Santo Domingo Chile”.</div>`;bindGk()};
-function renderAll(){renderCountdown();renderJuegaAsk();fillCdAdmin();if(S.isAdmin){gkInfo();gpsInfo()}renderInsc();renderBets();showGate();renderMe();renderHeader();renderBoard();renderEntry();renderConfig();renderHof();renderUc()}
+function renderAll(){renderCountdown();renderJuegaAsk();fillCdAdmin();if(S.isAdmin){gkInfo();gpsInfo();renderCourses()}renderInsc();renderBets();showGate();renderMe();renderHeader();renderBoard();renderEntry();renderConfig();renderHof();renderUc()}
 
 // ---------- tabs ----------
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>{
@@ -1980,12 +2033,12 @@ function saveStroke(tid,key,v,drive,stay){
 $("saveCfg").onclick=async()=>{
   if(!S.db)return;
   const order=(S.draftOrder||S.cfg.order).slice();if(!order.length){toast("Elige al menos una vuelta");return}
-  const nines={};NINE_IDS.forEach(id=>{const base=S.cfg.nines[id];const pars=[];
+  const nines={};nineIds().forEach(id=>{const base=S.cfg.nines[id];const pars=[];
     for(let i=1;i<=9;i++){const el=$(`par-${id}-${i}`);let v=el?parseInt(el.value,10):base.pars[i-1];if(!(v>=3&&v<=6))v=base.pars[i-1];pars.push(v)}
-    nines[id]={name:base.name,pars}});
+    nines[id]={name:base.name,pars};if(base.color)nines[id].color=base.color});
   let ventajasCfg=null;{const sameOrder=JSON.stringify(order)===JSON.stringify(S.cfg.order);
-    if(sameOrder){const vals={};let bad=false;order.forEach(id=>{for(let i=1;i<=9;i++){const el=$(`si-${id}-${i}`);const v=el?parseInt(el.value,10):NaN;if(!(v>=1&&v<=order.length*9))bad=true;vals[id+i]=v}});
-      if(bad||new Set(Object.values(vals)).size!==order.length*9){toast(`Las ventajas deben ser los números del 1 al ${order.length*9}, sin repetir`);return}ventajasCfg=vals}}
+    if(sameOrder){const vals={};let bad=false,blank=0;order.forEach(id=>{for(let i=1;i<=9;i++){const el=$(`si-${id}-${i}`);const v=el?parseInt(el.value,10):NaN;if(el&&!el.value.trim())blank++;if(!(v>=1&&v<=order.length*9))bad=true;vals[id+i]=v}});
+      if(blank===order.length*9){ventajasCfg=null}else if(bad||new Set(Object.values(vals)).size!==order.length*9){toast(`Las ventajas deben ser los números del 1 al ${order.length*9}, sin repetir`);return}else ventajasCfg=vals}}
   const name=$("cfgName").value.trim()||DEFAULT_NAME;
   const contests={longdrive:$("cLD").value,approach:$("cAP").value};
   const pn=v=>{const n=parseFloat(String(v).replace(",","."));return n>=0&&n<=100?Math.round(n*100)/100:null};
@@ -2136,9 +2189,9 @@ function startDemo(){
   store.jugadores={};const mk=b=>{let s=0,m=2;const d=String(b);for(let i=d.length-1;i>=0;i--){s+=Number(d[i])*m;m=m===7?2:m+1}const r=11-(s%11);return d+(r===11?"0":r===10?"K":r)};
   const sur=["Pérez","Soto","Rojas","Muñoz","Díaz","Silva","Vega","Fuentes"];
   names.flat().concat(["Tomás Lira","Ignacio Mora","Andrés Bravo","Felipe Rivas"]).forEach((n,i)=>{const k=mk(12000000+i*137911);store.jugadores[k]={rut:fmtRut(k),nombre:n.includes(" ")?n:n+" "+sur[i%sur.length],hcp:[4,8,14,20,6,11,17,24,9,12,19,26][i%12],juega:i>=26?undefined:i%9!==8}});
-  store.campeones={c2025:{anio:2025,edicion:"4ª edición",equipo:"Los Birdies",jugadores:"Ejemplo Uno, Ejemplo Dos, Ejemplo Tres, Ejemplo Cuatro",resultado:"60,4 neto (−11,6)",cancha:"Las Rocas de Santo Domingo",nota:"Ejemplo de la demo",foto:""},
-    c2024:{anio:2024,edicion:"3ª edición",equipo:"Sour Power",jugadores:"Ejemplo Cinco, Ejemplo Seis, Ejemplo Siete, Ejemplo Ocho",resultado:"62,1 neto",cancha:"Las Rocas de Santo Domingo",nota:"",foto:""}};
-  store.ucornianos={u2025:{anio:2025,edicion:"4ª edición",equipo:"Los Sin Rumbo",jugadores:"Ejemplo Nueve, Ejemplo Diez, Ejemplo Once, Ejemplo Doce",resultado:"79,4 neto (+7,4)",cancha:"Las Rocas de Santo Domingo",nota:"Ejemplo de la demo",foto:""}};
+  store.campeones={c2025:{anio:2025,edicion:"4ª edición",equipo:"Los Birdies",jugadores:"Ejemplo Uno, Ejemplo Dos, Ejemplo Tres, Ejemplo Cuatro",resultado:"60,4 neto (−11,6)",cancha:courseName(),nota:"Ejemplo de la demo",foto:""},
+    c2024:{anio:2024,edicion:"3ª edición",equipo:"Sour Power",jugadores:"Ejemplo Cinco, Ejemplo Seis, Ejemplo Siete, Ejemplo Ocho",resultado:"62,1 neto",cancha:courseName(),nota:"",foto:""}};
+  store.ucornianos={u2025:{anio:2025,edicion:"4ª edición",equipo:"Los Sin Rumbo",jugadores:"Ejemplo Nueve, Ejemplo Diez, Ejemplo Once, Ejemplo Doce",resultado:"79,4 neto (+7,4)",cancha:courseName(),nota:"Ejemplo de la demo",foto:""}};
   const jk=Object.keys(store.jugadores);
   names.forEach((n,i)=>{const id="d"+i;const r={A:jk[i*4],B:jk[i*4+1],C:jk[i*4+2],D:jk[i*4+3]};
     store.equipos[id]={name:"Equipo "+(i+1),hcp:hc[i],players:{A:store.jugadores[r.A].nombre,B:store.jugadores[r.B].nombre,C:store.jugadores[r.C].nombre,D:store.jugadores[r.D].nombre},ruts:r,created:i};
@@ -2158,11 +2211,15 @@ function startDemo(){
 
 function applyConfig(d){
   if(!d)return;
-  const nines=JSON.parse(JSON.stringify(DEFAULT_NINES));
-  if(d.nines)NINE_IDS.forEach(id=>{const n=d.nines[id];if(n&&Array.isArray(n.pars)&&n.pars.length===9)nines[id]={name:n.name||nines[id].name,pars:n.pars.slice()}});
-  const order=Array.isArray(d.order)?d.order.filter(id=>NINE_IDS.includes(id)):["roja","azul"];
+  let nines={};
+  if(d.nines&&typeof d.nines==="object")Object.entries(d.nines).forEach(([id,n])=>{if(/^[a-z]{1,12}$/.test(id)&&n&&Array.isArray(n.pars)&&n.pars.length===9)nines[id]={name:String(n.name||id),pars:n.pars.slice(),...(n.color?{color:String(n.color)}:{})}});
+  const cancha=typeof d.cancha==="string"&&/^[a-z0-9]{1,24}$/.test(d.cancha)?d.cancha:COURSE_DEFAULT;
+  if(!Object.keys(nines).length||(cancha===COURSE_DEFAULT&&!NINE_IDS.some(id=>nines[id])))nines=JSON.parse(JSON.stringify(DEFAULT_NINES));
+  if(cancha===COURSE_DEFAULT)NINE_IDS.forEach(id=>{if(!nines[id])nines[id]=JSON.parse(JSON.stringify(DEFAULT_NINES[id]))});
+  let order=Array.isArray(d.order)?d.order.filter(id=>nines[id]):[];if(!order.length)order=Object.keys(nines).slice(0,2);
   const c=d.contests||{};
-  S.cfg={name:d.name||DEFAULT_NAME,order:order.length?order:["roja","azul"],nines,contests:{longdrive:c.longdrive||"",approach:c.approach||""},podio:!!d.podio,pctSum:typeof d.pctSum==="number"?d.pctSum:10,pctCD:typeof d.pctCD==="number"?d.pctCD:5,
+  const canchas=d.canchas&&typeof d.canchas==="object"?d.canchas:{};
+  S.cfg={name:d.name||DEFAULT_NAME,order,nines,cancha,canchas,contests:{longdrive:c.longdrive||"",approach:c.approach||""},podio:!!d.podio,pctSum:typeof d.pctSum==="number"?d.pctSum:10,pctCD:typeof d.pctCD==="number"?d.pctCD:5,
     estado:["previo","en_juego","finalizado"].includes(d.estado)?d.estado:"previo",inicio:d.inicio||0,fin:d.fin||0,publicado:d.publicado||null,ventajas:d.ventajas&&typeof d.ventajas==="object"?d.ventajas:null,
     golfkit:d.golfkit&&typeof d.golfkit==="object"?d.golfkit:null,gps:d.gps&&typeof d.gps==="object"&&d.gps.h?d.gps:null,
     proxima:d.proxima&&typeof d.proxima==="object"?{nombre:String(d.proxima.nombre||""),ts:Number(d.proxima.ts)||0}:null};
