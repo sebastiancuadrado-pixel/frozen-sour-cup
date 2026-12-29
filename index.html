@@ -641,6 +641,9 @@ nav.tabs{overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 88%,trans
 .rdbetform{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:6px 0 14px;background:var(--surface)}
 .rdbm{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0}.rdbm input{width:110px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 16px var(--display);text-align:right}
 .rdgsave{margin-top:16px;width:100%}
+.rdvgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}.rdvgrid label{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--line);border-radius:12px;padding:6px 8px;background:var(--surface)}
+.rdvtxt{display:block;font-size:14.5px;line-height:1.45;color:var(--muted,#9aa3b8);margin:0 0 12px}.rdvtxt b{color:var(--ink)}
+.rdvgrid span{display:flex;flex-direction:column;font:600 13px var(--display);white-space:nowrap}.rdvgrid small{font-weight:400;color:var(--muted,#9aa3b8)}.rdvgrid input{width:42px;padding:6px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 16px var(--display);text-align:center}
 .rdguiabtn{margin:4px 0 10px}.rdguiaidx{margin:6px 0 4px}
 .rdguia{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:8px;background:var(--surface);scroll-margin-top:90px}
 .rdguia summary{cursor:pointer;display:flex;flex-direction:column;gap:2px;list-style:none}.rdguia summary::-webkit-details-marker{display:none}
@@ -1964,7 +1967,7 @@ async function rdCourse(id,name){if(id===LR_OSM)return rdLasRocas();if(S.rd.cach
 function rdCur(){return S.rd.rid&&S.rd.list[S.rd.rid]}
 async function rdSave(path,val){const k=rdKey();if(!k||!S.rd.rid)return;rdLocal(S.rd.rid+"/"+path,val);renderRondas();try{await S.db.ref(`rondas/${k}/${S.rd.rid}/${path}`).set(val)}catch(e){toast("No se pudo guardar, revisa la señal")}}
 function renderRondas(){const box=$("rondas");if(!box)return;const k=rdKey();if(S.rd.view==="pick"&&document.activeElement&&document.activeElement.id==="rdQ"&&S.rd.courses)return;
-  if(S.rd.view==="game"&&(S.rd.gfor!=="draft"||k))return rdGameView(box);if(S.rd.view==="jg"&&S.rd.jg)return rdJgView(box);if(S.rd.view==="guia")return rdGuiaView(box);
+  if(S.rd.view==="game"&&(S.rd.gfor!=="draft"||k))return rdGameView(box);if(S.rd.view==="jg"&&S.rd.jg)return rdJgView(box);if(S.rd.view==="guia")return rdGuiaView(box);if(S.rd.view==="vent")return rdVentView(box);
   if(!k){box.innerHTML=`<div class="rd"><div class="rdhead"><h2>Mis rondas</h2></div><p class="sub">Anota tus rondas en cualquier cancha de Chile durante el año, con distancias GPS al green. Entra con tu RUT para usarla.</p><p class="sub">¿Te invitaron a un juego? Abre el link que te mandaron y podrás anotar sin RUT.</p><button class="btn" type="button" id="rdGuia">📖 Cómo se juega cada apuesta</button>${rdJoinedHtml()}</div>`;rdBindJoined(box);$("rdGuia").onclick=()=>rdOpenGuia("list");return}
   if(S.rd.busy){box.innerHTML=`<div class="rd"><div class="rdhead"><h2>Mis rondas</h2></div><p class="sub">${esc(S.rd.busy)}</p></div>`;return}
   const v=S.rd.view;if(v==="play"&&rdCur())return rdPlay(box);if(v==="pick")return rdPickView(box);if(v==="nines")return rdNinesView(box);if(v==="card"&&rdCur())return rdCardView(box);
@@ -1998,15 +2001,20 @@ function rdNinesView(box){const P=S.rd.pick;if(!P){S.rd.view="pick";return rende
      :`<p class="sub">Esta cancha no tiene los hoyos dibujados en el mapa, así que no habrá GPS. Igual puedes anotar tu tarjeta.</p><div class="rdpick">${[9,18].map(n=>`<button type="button" data-rdh="${n}" aria-pressed="${S.rd.free===n}">${n} hoyos</button>`).join("")}</div>`}
     ${(()=>{const G=S.rd.gready;const np=G?gPl(G).length:0;const bets=G&&rdHasBets(G)?rdBetsSummary(G):"";
       return `<div class="rdgsum"><div><b>👥 Juego con amigos</b><div class="gkmeta">${np>1?`${np} jugadores${bets?" · "+bets:" · sin apuestas"}`:"Opcional: anota a tus amigos (los que quieras) y arma las apuestas: colombiana, skins, match, nassau y más"}</div></div><button class="btn" type="button" id="rdGame">${np>1?"Cambiar":"Agregar"}</button></div>`})()}
+    ${(()=>{const has=rdPickSI();const mapSI=N.length&&S.rd.sel.length&&S.rd.sel.every(k=>N[k].h.every(h=>h.si));if(mapSI)return `<p class="gkmeta">✓ Esta cancha tiene las ventajas de cada hoyo: se puede apostar en netos.</p>`;
+      if(!S.rd.vent[P.id])return "";return has?`<p class="gkmeta">✓ Ventajas de los hoyos ingresadas por jugadores. <button class="linkbtn" type="button" id="rdVent">Revisar o corregir</button></p>`
+        :`<div class="rdgsum"><div><b>Ventajas de los hoyos</b><div class="gkmeta">Esta cancha no las tiene, así que las apuestas serían en gross. Ingrésalas una vez desde la tarjeta y quedan para todos.</div></div><button class="btn" type="button" id="rdVent">Ingresar</button></div>`})()}
     <button class="btn primary" type="button" id="rdStart">Empezar ronda</button></div>`;
   $("rdBack").onclick=()=>{S.rd.view="pick";renderRondas()};
-  S.rd.pickSI=N.length&&S.rd.sel.length?S.rd.sel.every(i=>N[i].h.every(h=>h.si)):false;
+  if(!S.rd.vent[P.id]&&!S.rd.ventL){S.rd.ventL=1;rdVentLoad(P.id).then(()=>{S.rd.ventL=0;if(S.rd.view==="nines")renderRondas()})}
+  if($("rdVent"))$("rdVent").onclick=()=>rdVentFromNines();
+  S.rd.pickSI=rdPickSI();
   $("rdGame").onclick=()=>{S.rd.gfor="draft";S.rd.gret="nines";S.rd.gdraft=null;S.rd.view="game";renderRondas()};
   box.querySelectorAll("[data-rdn]").forEach(b=>b.onclick=()=>{const i=+b.dataset.rdn;const o=S.rd.sel.indexOf(i);if(o>=0)S.rd.sel.splice(o,1);else S.rd.sel.push(i);renderRondas()});
   box.querySelectorAll("[data-rdh]").forEach(b=>b.onclick=()=>{S.rd.free=+b.dataset.rdh;renderRondas()});
   $("rdStart").onclick=async()=>{let p=[],g=[],nv=[];
-    let si=[];if(N.length){if(!S.rd.sel.length){toast("Elige al menos una vuelta");return}S.rd.sel.forEach((i,o)=>{nv.push(N[i].n);N[i].h.forEach(h=>{p.push(h.p);g.push(h.g?1:0);si.push(h.si?h.si*10+o:null)})})}
-    else{const n=S.rd.free||18;p=Array(n).fill(4);nv=[n+" hoyos"]}
+    let si=[];if(N.length){if(!S.rd.sel.length){toast("Elige al menos una vuelta");return}S.rd.sel.forEach((i,o)=>{nv.push(N[i].n);const ns=rdNineSI(P.id,N,i);N[i].h.forEach((h,j)=>{p.push(h.p);g.push(h.g?1:0);si.push(ns?ns[j]*10+o:null)})})}
+    else{const n=S.rd.free||18;p=Array(n).fill(4);nv=[n+" hoyos"];const fs=rdFreeSI(P.id,n);if(fs)si=fs.slice()}
     const r={cid:P.id,cn:P.name,ts:firebaseTime(),nv,sel:N.length?S.rd.sel.slice():null,p,fin:false};if(si.length&&si.every(x=>x))r.si=si;
     try{const rid="r"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);if(r.ts&&typeof r.ts!=="number")r.ts=Date.now();const GR=S.rd.gready;if(GR&&gPl(GR).length>1){try{r.gid=await rdCreateGame(r,rid,GR)}catch(e){toast("No se pudo crear el juego con amigos")}}S.rd.gready=null;
       await S.db.ref(`rondas/${rdKey()}/${rid}`).set(Object.assign({},r,{ts:firebaseTime()}));rdLocal(rid,Object.assign({},r,{ts:Date.now()}));S.rd.rid=rid;S.rd.hole=0;S.rd.view="play";S.rd.curC=P.C;renderRondas()}catch(e){toast("No se pudo crear la ronda")}}}
@@ -2237,7 +2245,7 @@ function rdBindHoleBets(box,gid,G,i){box.querySelectorAll("[data-rdhb]").forEach
   else if(k==="l"){let a=rdArr(cur);a=a.includes(pi)?a.filter(x=>x!==pi):a.concat(pi);gSave(gid,path,a.length?a:null)}
   else{const o=Object.assign({},cur&&typeof cur==="object"&&!Array.isArray(cur)?cur:{});if(o[k]===pi)delete o[k];else o[k]=pi;gSave(gid,path,Object.keys(o).length?o:null)}})}
 /* ---- editor de una apuesta ---- */
-function rdBetEditHtml(g){const e=S.rd.bedit;const P=gPl(g);const t=e.t;const T=RD_BT[t];const hasSI=S.rd.gfor==="draft"?!!S.rd.pickSI:(rdArr(g.si).length===gN(g)&&gN(g)>0);
+function rdBetEditHtml(g){const e=S.rd.bedit;const P=gPl(g);const t=e.t;const T=RD_BT[t];const hasSI=S.rd.gfor==="draft"?rdPickSI():(rdArr(g.si).length===gN(g)&&gN(g)>0);
   const n=gN(g)||18;let pick;
   if(T.mode==="sides")pick=`<div class="lbl">Toca para elegir el lado: 1ª vez lado A, 2ª lado B, 3ª fuera</div><div class="rdchips">${P.map((p,i)=>{const s=e.a.includes(i)?"A":e.b.includes(i)?"B":"";return `<button type="button" data-rdbp="${i}" aria-pressed="${!!s}">${s?s+" · ":""}${esc(p.n)}</button>`}).join("")}</div>
       <p class="gkmeta">${e.a.length&&e.a.length===e.b.length&&(!T.max||e.a.length<=T.max)&&e.a.length>=T.min?`${e.a.map(i=>P[i].n).join(" + ")} vs ${e.b.map(i=>P[i].n).join(" + ")}`:t==="vegas"?"Elige 2 contra 2.":"Elige 1 contra 1 o 2 contra 2."}</p>`;
@@ -2311,6 +2319,48 @@ function rdGuiaView(box){box.innerHTML=rdGuiaHtml();$("rdGuiaBack").onclick=()=>
   box.querySelectorAll("[data-rdgj]").forEach(b=>b.onclick=()=>{S.rd.guiaT=b.dataset.rdgj;rdGuiaView(box);const el=$("rdg-"+S.rd.guiaT);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})});
   if(S.rd.guiaT){const el=$("rdg-"+S.rd.guiaT);if(el)setTimeout(()=>el.scrollIntoView({block:"start"}),50)}}
 function rdOpenGuia(ret,t){S.rd.guiaRet=ret;S.rd.guiaT=t||"";S.rd.view="guia";renderRondas()}
+/* ---- ventajas (índice de dificultad) de cada hoyo, aportadas por los jugadores ----
+   ventajas/{cid} = {n0:[..9], n1:[..], f9:[..], f18:[..]}  (números tal como vienen en la tarjeta, 1–18) */
+S.rd.vent={};
+async function rdVentLoad(cid){if(!cid)return {};if(S.rd.vent[cid])return S.rd.vent[cid];let v=null;try{v=await S.dbGet("ventajas/"+cid)}catch(e){}
+  S.rd.vent[cid]=v&&typeof v==="object"?v:{};return S.rd.vent[cid]}
+function rdVentOk(a,len){a=rdArr(a);return a.length===len&&a.every(x=>Number.isInteger(x)&&x>=1&&x<=18)&&new Set(a).size===a.length}
+function rdRanks(a){const o=a.map((v,i)=>[v,i]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]);const r=Array(a.length);o.forEach(([,i],k)=>r[i]=k+1);return r}
+/* ventajas de una vuelta: las del mapa o las aportadas */
+function rdNineSI(cid,N,k){const n=N[k];if(!n)return null;if(n.h.every(h=>h.si))return n.h.map(h=>h.si);const v=(S.rd.vent[cid]||{})["n"+k];return rdVentOk(v,n.h.length)?rdRanks(rdArr(v)):null}
+function rdFreeSI(cid,n){const v=(S.rd.vent[cid]||{})["f"+n];return rdVentOk(v,n)?rdArr(v):null}
+/* ventajas de una ronda o juego ya creado: une las vueltas en orden */
+function rdSIFor(cid,C,sel,n){if(sel&&C&&C.nines&&C.nines.length){const out=[];for(let o=0;o<sel.length;o++){const s=rdNineSI(cid,C.nines,sel[o]);if(!s)return null;s.forEach(x=>out.push(x*10+o))}return out.length===n?out:null}
+  return rdFreeSI(cid,n)}
+/* editor: S.rd.ved={title,cid,blocks:[{key,lbl,holes:[{lbl,p,v}]}],ret,done(blocks)} */
+function rdVentOpen(ved){S.rd.ved=ved;S.rd.view="vent";renderRondas()}
+function rdVentView(box){const E=S.rd.ved;if(!E){S.rd.view="list";return renderRondas()}
+  box.innerHTML=`<div class="rd"><div class="rdhead"><h2>Ventajas de los hoyos</h2><button class="linkbtn" type="button" id="rdVBack">Volver</button></div>
+    <p class="rdvtxt">${esc(E.title)}: copia de la tarjeta de la cancha el número de <b>ventaja</b> de cada hoyo (a veces dice "Hcp", "Índice" o "Handicap"). Va del 1 (el más difícil) al 18. Quedan guardadas para todos los que jueguen esta cancha.</p>
+    ${E.blocks.map((B,bi)=>`<div class="lbl">${esc(B.lbl)}</div><div class="rdvgrid">${B.holes.map((h,hi)=>`<label><span>${esc(h.lbl)}<small>par ${h.p}</small></span><input type="number" inputmode="numeric" min="1" max="18" data-rdv="${bi}:${hi}" value="${h.v||""}"></label>`).join("")}</div>`).join("")}
+    <button class="btn primary rdgsave" type="button" id="rdVSave">Guardar ventajas</button></div>`;
+  const read=()=>box.querySelectorAll("[data-rdv]").forEach(inp=>{const [bi,hi]=inp.dataset.rdv.split(":").map(Number);const v=parseInt(inp.value,10);E.blocks[bi].holes[hi].v=isNaN(v)?null:v});
+  $("rdVBack").onclick=()=>{S.rd.ved=null;S.rd.view=E.ret;renderRondas()};
+  $("rdVSave").onclick=async()=>{read();for(const B of E.blocks){const a=B.holes.map(h=>h.v);
+      if(a.some(x=>!x)){toast(`Falta la ventaja de algún hoyo en ${B.lbl}`);return}if(a.some(x=>x<1||x>18)){toast("Las ventajas van del 1 al 18");return}
+      if(new Set(a).size!==a.length){toast(`Hay ventajas repetidas en ${B.lbl}`);return}}
+    const V=S.rd.vent[E.cid]=S.rd.vent[E.cid]||{};
+    try{for(const B of E.blocks){const a=B.holes.map(h=>h.v);V[B.key]=a;await S.db.ref(`ventajas/${E.cid}/${B.key}`).set(a)}}catch(e){toast("No se pudieron guardar, revisa tu conexión");return}
+    toast("Ventajas guardadas");const ret=E.ret;S.rd.ved=null;if(E.done)await E.done();S.rd.view=ret;renderRondas()}}
+/* editor desde la elección de vueltas (antes de empezar) */
+function rdVentFromNines(){const P=S.rd.pick;const N=P.C.nines;
+  if(N.length){const ks=S.rd.sel.length?S.rd.sel.slice():N.map((_,i)=>i);const V=S.rd.vent[P.id]||{};
+    rdVentOpen({title:P.name,cid:P.id,ret:"nines",blocks:ks.map(k=>({key:"n"+k,lbl:N[k].n,holes:N[k].h.map((h,j)=>({lbl:"Hoyo "+(j+1),p:h.p,v:(V["n"+k]&&rdArr(V["n"+k])[j])||(h.si&&null)}))}))})}
+  else{const n=S.rd.free||18;const V=rdArr((S.rd.vent[P.id]||{})["f"+n]);rdVentOpen({title:P.name,cid:P.id,ret:"nines",blocks:[{key:"f"+n,lbl:n+" hoyos",holes:[...Array(n)].map((_,j)=>({lbl:"Hoyo "+(j+1),p:4,v:V[j]||null}))}]})}}
+/* editor desde un juego ya creado: guarda en la cancha y le pone las ventajas al juego */
+async function rdVentFromGame(gid,ret){const G=S.rd.gm[gid];if(!G)return;await rdVentLoad(G.cid);let C=null;try{C=G.cid===LR_OSM?rdLasRocas():await rdCourse(G.cid,G.cn)}catch(e){}
+  const n=gN(G),sel=rdArr(G.sel);const V=S.rd.vent[G.cid]||{};let blocks;
+  if(sel.length&&C&&C.nines&&C.nines.length){let off=0;blocks=sel.map(k=>{const nine=C.nines[k];const b={key:"n"+k,lbl:nine.n,holes:nine.h.map((h,j)=>({lbl:"Hoyo "+(off+j+1),p:gPar(G,off+j),v:(V["n"+k]&&rdArr(V["n"+k])[j])||null}))};off+=nine.h.length;return b})}
+  else blocks=[{key:"f"+n,lbl:n+" hoyos",holes:[...Array(n)].map((_,j)=>({lbl:"Hoyo "+(j+1),p:gPar(G,j),v:rdArr(V["f"+n])[j]||null}))}];
+  rdVentOpen({title:G.cn||"Cancha",cid:G.cid,ret,blocks,done:async()=>{const si=rdSIFor(G.cid,C,sel.length?sel:null,n);if(!si)return;
+    await gSave(gid,"si",si);if(S.rd.gdraft&&S.rd.gfor===gid)S.rd.gdraft.si=si;
+    if(G.own&&G.own.k===rdKey()&&S.rd.list[G.own.rid]){rdLocal(`${G.own.rid}/si`,si);S.db.ref(`rondas/${rdKey()}/${G.own.rid}/si`).set(si).catch(()=>{})}}})}
+function rdPickSI(){const P=S.rd.pick;if(!P||!P.C)return false;const N=P.C.nines||[];if(N.length)return S.rd.sel.length>0&&S.rd.sel.every(k=>!!rdNineSI(P.id,N,k));return !!rdFreeSI(P.id,S.rd.free||18)}
 /* ---- a quién anoto en este teléfono ---- */
 function rdShow(gid,G){const P=gPl(G);let s=null;try{s=JSON.parse(localStorage.getItem("fsc-show-"+gid)||"null")}catch(e){}
   if(Array.isArray(s))return s.filter(i=>i<P.length);if(P.length<=4)return P.map((_,i)=>i);
@@ -2349,7 +2399,7 @@ async function rdSaveGame(gid,g){const pl=g.pl.map(p=>{const x={n:p.n};if(p.k)x.
   Object.keys(u).forEach(f=>gLocal(gid,f,u[f]===null?null:JSON.parse(JSON.stringify(u[f]))));g._oChanged=false;g._legacy=false;renderRondas();
   try{const ref=S.db.ref("juegos/"+gid);if(ref.update)await ref.update(u);else for(const f of Object.keys(u))await S.db.ref(`juegos/${gid}/${f}`).set(u[f]);return true}catch(e){toast("No se pudo guardar, revisa tu conexión");return false}}
 function rdGameView(box){const g=rdGameDraft();const isNew=S.rd.gfor==="draft";const gid=isNew?null:S.rd.gfor;
-  const hasSI=isNew?!!S.rd.pickSI:(rdArr(g.si).length===gN(g)&&gN(g)>0);
+  const hasSI=isNew?rdPickSI():(rdArr(g.si).length===gN(g)&&gN(g)>0);
   const q=normTxt(S.rd.gq||"");const used=new Set(g.pl.map(p=>p.k).filter(Boolean));
   const sug=q.length>=2?Object.keys(S.jug).filter(k=>!used.has(k)&&normTxt(S.jug[k].nombre).includes(q)).slice(0,6):[];
   const bets=rdBetList(g);
@@ -2360,7 +2410,7 @@ function rdGameView(box){const g=rdGameDraft();const isNew=S.rd.gfor==="draft";c
     ${sug.length?`<div class="gkmeta">Inscritos en la Frozen:</div><div class="rdpick">${sug.map(k=>`<button type="button" data-rdpa="${k}">＋ ${esc(S.jug[k].nombre)}</button>`).join("")}</div>`:""}
     <p class="gkmeta">Agrega a todos los que quieras, sean o no del campeonato. Con más de un grupo, comparte el juego y cada grupo anota a los suyos desde su teléfono.</p>
     ${hasSI?`<label class="rdchk"><input type="checkbox" id="rdNet" ${g.net?"checked":""}> Con ventajas: las apuestas se juegan en netos según el handicap de cada uno (golpes en los hoyos de mayor ventaja)</label>`
-      :`<p class="gkmeta">Esta cancha no tiene las ventajas de los hoyos, así que las apuestas se juegan en golpes gross.</p>`}
+      :`<div class="rdgsum"><div><b>Sin ventajas de los hoyos</b><div class="gkmeta">Por ahora las apuestas se juegan en gross. Ingresa las ventajas de la tarjeta (una vez, quedan para todos) para jugar en netos.</div></div><button class="btn" type="button" id="rdVentG">Ingresar</button></div>`}
     <div class="lbl">Apuestas · ${bets.length}</div>
     ${bets.length?`<div class="rdpl">${bets.map(b=>`<div class="rdpl-r"><span><b>${esc(rdBetLabel(b,g.pl))}</b><small class="gkmeta"> · ${rdMoney(b.m)}</small></span><button type="button" class="linkbtn" data-rdbe="${b.id}">Editar</button><button type="button" class="linkbtn rdx" data-rdbx="${b.id}" aria-label="Borrar apuesta">✕</button></div>`).join("")}</div>`:`<p class="sub">Aún no hay apuestas.</p>`}
     ${S.rd.bedit?rdBetEditHtml(g):`<div class="gkrow"><button class="btn" type="button" id="rdBNew">＋ Nueva apuesta</button><button class="linkbtn" type="button" id="rdGuiaG">📖 Cómo se juega cada una</button></div>`}
@@ -2379,7 +2429,7 @@ function rdGameView(box){const g=rdGameDraft();const isNew=S.rd.gfor==="draft";c
     if(!isNew&&g.o&&g.o[i]&&rdArr(g.o[i]).some(v=>typeof v==="number")&&S.rd.confirmPx!==i){S.rd.confirmPx=i;toast(`${g.pl[i].n} ya tiene golpes anotados: toca ✕ de nuevo para quitarlo`);return}
     S.rd.confirmPx=null;g.pl.splice(i,1);rdRemapPlayer(g,i);if(S.rd.bedit){const f=a=>a.filter(x=>x!==i).map(x=>x>i?x-1:x);["pl","a","b"].forEach(k=>S.rd.bedit[k]=f(S.rd.bedit[k]||[]))}
     if(g.o){const o={};Object.keys(g.o).forEach(pk=>{const pi=+pk;if(pi===i)return;o[pi>i?pi-1:pi]=g.o[pk]});g.o=o;g._oChanged=true}renderRondas()});
-  window._rdReadG=readNums;if($("rdGuiaG"))$("rdGuiaG").onclick=()=>{readNums();rdOpenGuia("game")};
+  window._rdReadG=readNums;if($("rdVentG"))$("rdVentG").onclick=()=>{readNums();if(isNew){toReady();S.rd.gdraft=null;rdVentFromNines();S.rd.ved.ret="game";S.rd.ved.done=async()=>{S.rd.gfor="draft"}}else rdVentFromGame(gid,"game")};if($("rdGuiaG"))$("rdGuiaG").onclick=()=>{readNums();rdOpenGuia("game")};
   if($("rdBNew"))$("rdBNew").onclick=()=>{readNums();if(g.pl.length<2){toast("Primero agrega a los otros jugadores");return}S.rd.bedit=rdNewBet(g,"skins");renderRondas()};
   box.querySelectorAll("[data-rdbe]").forEach(b=>b.onclick=()=>{readNums();const x=g.ap[b.dataset.rdbe];if(!x)return;S.rd.bedit={id:b.dataset.rdbe,t:x.t,t0:x.t,m:x.m,pl:rdArr(x.pl),a:rdArr(x.a),b:rdArr(x.b),ck:x.ck,pr:x.pr,fl:x.fl,n:x.n,w:rdArr(x.w),h:x.h&&typeof x.h==="object"?JSON.parse(JSON.stringify(x.h)):null};renderRondas()});
   box.querySelectorAll("[data-rdbx]").forEach(b=>b.onclick=async()=>{readNums();const id=b.dataset.rdbx;if(S.rd.confirmBx!==id){S.rd.confirmBx=id;toast("Toca ✕ de nuevo para borrar la apuesta");return}
